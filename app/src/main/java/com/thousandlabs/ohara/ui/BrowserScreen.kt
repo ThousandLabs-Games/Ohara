@@ -179,6 +179,10 @@ class Tab(val id: Long, initialUrl: String, val private: Boolean = false) {
     var offline by mutableStateOf(false)
     /** Texte sélectionné (et son paragraphe), pour « Masquer ». */
     var selection by mutableStateOf<Pair<String, String>?>(null)
+    /** Recherche tactile : mot cherché dans le panneau du bas (null = panneau fermé), sélection pour laquelle il est écarté, panneau agrandi. */
+    var search by mutableStateOf<String?>(null)
+    var searchOff by mutableStateOf<String?>(null)
+    var searchFull by mutableStateOf(false)
     var lastUsed by mutableLongStateOf(System.currentTimeMillis())
     /** Informations de la page de fic (titre, auteur…) envoyées par le suivi de lecture. */
     var meta: String? = null
@@ -513,7 +517,7 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
         // Masquage coupé sur ce site : le script reste chargé (il sert à « Masquer un élément ») mais ne cache rien.
         if (!SiteRules.on(SiteRules.Feature.MASK, u)) cfg.put("off", true)
         w.evaluateJavascript(PageMask.script(cfg), null)
-        if (SiteRules.on(SiteRules.Feature.SELECT, u)) w.evaluateJavascript(PageMask.SELECTION_JS, null)
+        if (SiteRules.on(SiteRules.Feature.SELECT, u) || SiteRules.on(SiteRules.Feature.SEARCH, u)) w.evaluateJavascript(PageMask.SELECTION_JS, null)
         if (chapter && !t.private) w.evaluateJavascript(ReadTracker.script(info!!), null)
         if (SiteRules.on(SiteRules.Feature.PULL, u) && (chapter || t.offline)) {
             val (prev, next) = if (info != null) PageTools.neighbours(u, info) else null to null
@@ -560,6 +564,11 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
             if (SiteRules.on(SiteRules.Feature.LINKS, t.url) && (r.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || r.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) && !link.isNullOrBlank() && link.startsWith("http")) {
                 linkMenu = link; true
             } else false
+        }
+        // Toucher la page ailleurs ferme le panneau de recherche tant qu'il est réduit, comme sur Chrome.
+        w.setOnTouchListener { _, e ->
+            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN && t.search != null && !t.searchFull) { t.search = null; t.searchOff = null }
+            false
         }
         w.settings.userAgentString = if (t.desktop) Http.desktopUserAgent else Http.userAgent
         val main = Handler(Looper.getMainLooper())
@@ -793,6 +802,7 @@ fun BrowserHome() {
                 else Spacer(Modifier.fillMaxWidth().navigationBarsPadding())
             } else Spacer(Modifier.weight(1f))
         }
+        if (!h.showTabs && !t.isStart) key(t.id) { TouchSearchPanel(t, Modifier.align(Alignment.BottomCenter)) }
         if (h.showTabs) TabSwitcher()
     }
     var bookmarkDialog by remember { mutableStateOf(false) }
@@ -998,6 +1008,7 @@ private fun MaskUndoBar(t: Tab) {
 @Composable
 private fun SelectionBar(t: Tab) {
     val sel = t.selection ?: return
+    if (t.search != null || !SiteRules.on(SiteRules.Feature.SELECT, t.url)) return
     val context = LocalContext.current
     val info = remember(t.url) { BrowserHolder.ficInfo(t.url) }
     val fic = info?.let { Library.get(it.ficId) }
@@ -1033,6 +1044,12 @@ private fun SelectionBar(t: Tab) {
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { t.web?.evaluateJavascript("var s=window.getSelection();if(s)s.removeAllRanges();", null); t.selection = null }) {
                     Icon(Icons.Outlined.Close, "Fermer")
+                }
+            }
+            // Chercher la sélection dans le panneau du bas (infos, photos).
+            if (SiteRules.on(SiteRules.Feature.SEARCH, t.url) && TouchSearch.clean(sel.first).length >= 2) {
+                TextButton(onClick = { t.searchOff = null; t.search = TouchSearch.clean(sel.first) }) {
+                    Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Rechercher")
                 }
             }
             // Un nom (quelques mots) : le garder tel quel pendant la traduction.

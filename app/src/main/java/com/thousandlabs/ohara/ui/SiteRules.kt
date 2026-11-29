@@ -14,6 +14,7 @@ object SiteRules {
         READER("reader", "Mode lecture d'office", "Les chapitres s'ouvrent en mode lecture"),
         MASK("mask", "Masquage des passages", "Vos règles, les promos et les notes d'auteur"),
         SELECT("select", "Masquer en touchant une phrase", "La barre « Masquer » après un appui long sur du texte"),
+        SEARCH("search", "Recherche en touchant un mot", "Un panneau de recherche s'ouvre en bas après un appui long sur un mot ou un nom"),
         LINKS("links", "Menu des liens", "Appui long sur un lien : nouvel onglet, favoris…"),
         TRANSLATE("translate", "Traduction", "Quand la traduction est activée");
 

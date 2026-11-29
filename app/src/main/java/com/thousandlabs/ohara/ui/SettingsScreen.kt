@@ -218,7 +218,7 @@ private fun ReadingSection() {
     SectionTitle("Mode lecture")
     SwitchRow("Toujours ouvrir les chapitres en mode lecture", "Seulement le texte, avec votre police, votre taille et votre thème. Réglez l'affichage depuis le menu du navigateur, en mode lecture", PageTools.autoReader) { PageTools.autoReader = it }
     SectionTitle("Autres fonctions des pages")
-    listOf(SiteRules.Feature.MASK, SiteRules.Feature.SELECT, SiteRules.Feature.LINKS).forEach { f ->
+    listOf(SiteRules.Feature.MASK, SiteRules.Feature.SELECT, SiteRules.Feature.SEARCH, SiteRules.Feature.LINKS).forEach { f ->
         SwitchRow(f.label, f.sub, f.global) { f.global = it }
     }
     SectionTitle("Réglages par site")
