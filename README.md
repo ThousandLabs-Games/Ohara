@@ -43,6 +43,7 @@ Ohara réunit au même endroit la recherche, la lecture, le téléchargement et 
 
 ### Lecture le soir et recherche
 - Rechercher dans les chapitres gardés sur le téléphone (toutes les fics ou une seule), sans connexion, sans tenir compte des majuscules ni des accents ; le chapitre s'ouvre avec le passage surligné.
+- Défilement automatique : la page défile toute seule (cinq vitesses), pause en posant le doigt, de chapitre en chapitre.
 - Filtre de nuit : teinte chaude et pénombre réglables, toujours ou seulement le soir, interrupteur dans le menu du navigateur.
 - Bilan du mois : temps comparé au mois précédent, mots, chapitres, jours de lecture, meilleur jour, fic et fandoms du mois.
 

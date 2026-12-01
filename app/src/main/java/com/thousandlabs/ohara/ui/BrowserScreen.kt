@@ -530,6 +530,7 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
             w.evaluateJavascript(PageTools.readerScript(PageTools.readerConfig(info)), null)
         }
         if (SiteRules.on(SiteRules.Feature.TRANSLATE, u)) PageTranslator.inject(w)
+        AutoScroll.apply(w)
     }
 
     fun toggleReader(t: Tab) {
@@ -1202,6 +1203,13 @@ private fun BrowserMenu(t: Tab, context: Context, onBookmark: () -> Unit, onRead
         MenuItem("find", Icons.Outlined.FindInPage, "Rechercher dans la page", enabled = !t.isStart) { onClose(); h.findOpen = true },
         MenuItem("search", Icons.Outlined.Search, "Rechercher dans mes fics") { onClose(); Nav.push(Screen.ChapterSearch(info?.ficId?.takeIf { Library.contains(it) })) },
         MenuItem("night", Icons.Outlined.NightsStay, "Filtre de nuit", active = NightFilter.activeNow()) { onClose(); NightFilter.toggle() },
+        MenuItem("autoscroll", Icons.Outlined.KeyboardDoubleArrowDown, if (AutoScroll.on) "Arrêter le défilement" else "Défilement automatique", active = AutoScroll.on, enabled = !t.isStart) {
+            onClose(); AutoScroll.toggle(t.web)
+            Toast.show(if (AutoScroll.on) "Défilement automatique : ${AutoScroll.label()}. Posez le doigt pour faire une pause." else "Défilement automatique arrêté")
+        },
+        MenuItem("autospeed", Icons.Outlined.Speed, "Vitesse : ${AutoScroll.label()}", shown = AutoScroll.on) {
+            onClose(); AutoScroll.nextSpeed(t.web); Toast.show("Vitesse du défilement : ${AutoScroll.label()}")
+        },
         MenuItem("pick", Icons.Outlined.TouchApp, "Masquer un élément", enabled = !t.isStart) { onClose(); h.startPicker() },
         MenuItem("masked", Icons.Outlined.Visibility, "Passages masqués", enabled = !t.isStart) { onClose(); onMasked() },
         MenuItem("site", Icons.Outlined.Tune, "Réglages de ce site", enabled = !t.isStart && !t.offline) { onClose(); onSite() },
