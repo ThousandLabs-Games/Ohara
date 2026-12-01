@@ -14,6 +14,7 @@ Ohara réunit au même endroit la recherche, la lecture, le téléchargement et 
 - Onglets avec aperçus, groupes d'onglets par fic ou par site, onglets privés aux barres sombres qui ne laissent aucune trace.
 - Page d'accueil (recherche, reprise de lecture, favoris, sites, raccourcis), barre d'outils en bas, recherche dans la page, propositions dans la barre d'adresse.
 - Favoris rangés en dossiers ; appui long sur un lien pour l'ouvrir en arrière-plan ou en privé, ajouter ou télécharger la fic, copier, partager.
+- Reprise au bon endroit : chaque chapitre rouvert (après avoir quitté l'appli, depuis la bibliothèque ou un onglet) revient à la position où vous l'aviez laissé, milieu ou fin, même avec le mode lecture ou la traduction.
 - Lecture : barres cachées en descendant, chapitre suivant en continuant à faire défiler tout en bas (une seconde), précédent tout en haut, mode lecture (thème, police, taille, interligne, marges).
 - Bloqueur de publicités et de pisteurs (EasyList, EasyPrivacy, liste de Peter Lowe, Fanboy), anti-pistage proche de Brave.
 - Traduction en français en un bouton, en ligne par défaut (paragraphes entiers, paquets envoyés en même temps ; mode « tout sur le téléphone » dans les réglages), pour toutes les pages tant qu'elle est activée ; phrases traduites en entier, italique et gras gardés autour des bons mots, phrases criées comprises, typographie française.

@@ -121,6 +121,7 @@ class MainActivity : FragmentActivity() {
         super.onStop()
         com.thousandlabs.ohara.ui.ReadTracker.foreground = false
         com.thousandlabs.ohara.ui.ReadTracker.flushSeconds()
+        com.thousandlabs.ohara.ui.ScrollMemory.flush()
         com.thousandlabs.ohara.data.ReadingLog.flush()
         Locker.onStop()
         com.thousandlabs.ohara.ui.ClaudePrep.onHidden()

@@ -177,6 +177,8 @@ class Tab(val id: Long, initialUrl: String, val private: Boolean = false) {
     var canForward by mutableStateOf(false)
     /** Chapitre téléchargé affiché sans connexion. */
     var offline by mutableStateOf(false)
+    /** Chapitre téléchargé affiché (« fic/numéro »), pour rouvrir l'onglet au prochain lancement. */
+    var offlineRef: String? = null
     /** Texte sélectionné (et son paragraphe), pour « Masquer ». */
     var selection by mutableStateOf<Pair<String, String>?>(null)
     /** Recherche tactile : mot cherché dans le panneau du bas (null = panneau fermé), sélection pour laquelle il est écarté, panneau agrandi. */
@@ -242,14 +244,23 @@ object BrowserHolder {
         if (restored) return
         restored = true
         val urls = Prefs.getList("tabs")
-        urls.forEach { tabs.add(Tab(nextId++, it)) }
+        urls.forEach { u ->
+            // chapitre téléchargé : l'onglet le rouvre sans connexion, comme avant la fermeture d'Ohara
+            val ref = u.removePrefix("https://$OFFLINE_HOST/").takeIf { u.startsWith("https://$OFFLINE_HOST/") && !it.startsWith("loc:") }
+            val off = ref?.split('/')?.let { p -> p.getOrNull(1)?.toIntOrNull()?.let { i -> Library.get(p[0])?.let { f -> Triple(f, i, f.chapters.getOrNull(i)?.url ?: Sources.of(f.site).chapterUrl(f, i)) } } }
+            when {
+                off != null -> tabs.add(Tab(nextId++, off.third).also { t -> t.offline = true; t.offlineRef = ref; t.title = off.first.title })
+                ref != null -> Unit
+                else -> tabs.add(Tab(nextId++, u))
+            }
+        }
         if (tabs.isEmpty()) tabs.add(Tab(nextId++, ""))
         current = Prefs.getInt("tab_cur", 0).coerceIn(0, tabs.lastIndex)
     }
 
     fun saveTabs() {
         val kept = tabs.filter { !it.private }
-        Prefs.putList("tabs", kept.map { if (it.offline) "" else it.url })
+        Prefs.putList("tabs", kept.map { if (it.offline) it.offlineRef?.let { r -> "https://$OFFLINE_HOST/$r" } ?: "" else it.url })
         Prefs.putInt("tab_cur", kept.indexOf(tabs.getOrNull(current)).coerceAtLeast(0))
     }
 
@@ -440,6 +451,7 @@ object BrowserHolder {
         val t = if (!tab.isStart) newTab() else tab
         val real = f.chapters.getOrNull(idx)?.url ?: Sources.of(f.site).chapterUrl(f, idx)
         t.offline = true
+        t.offlineRef = "$ficId/$idx"
         t.url = real
         t.title = f.title
         val w = t.web
@@ -529,6 +541,11 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
             t.readerMode = true
             w.evaluateJavascript(PageTools.readerScript(PageTools.readerConfig(info)), null)
         }
+        // Retour à l'endroit du chapitre où vous en étiez (sauf si une recherche dans les chapitres vise un passage précis).
+        if ((chapter || t.offline) && !t.private && ScrollMemory.enabled) {
+            val saved = if (findSeed.isNotBlank() && t === tab) null else ScrollMemory.get(u)
+            w.evaluateJavascript(ScrollMemory.script(info, saved), null)
+        }
         if (SiteRules.on(SiteRules.Feature.TRANSLATE, u)) PageTranslator.inject(w)
         AutoScroll.apply(w)
     }
@@ -540,7 +557,9 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
         t.readerUrl = t.url
         val info = ficInfo(t.url)
         if (SiteRules.on(SiteRules.Feature.PULL, t.url)) { val (p, n) = if (info != null) PageTools.neighbours(t.url, info) else null to null; w.evaluateJavascript(PageTools.pullScript(p, n), null) }
+        w.evaluateJavascript("window.__ohPosSnap&&window.__ohPosSnap()", null)
         w.evaluateJavascript(PageTools.readerScript(PageTools.readerConfig(info)), null)
+        w.evaluateJavascript("window.__ohPosAgain&&window.__ohPosAgain()", null)
         if (SiteRules.on(SiteRules.Feature.TRANSLATE, t.url)) PageTranslator.inject(w)
     }
 
@@ -595,6 +614,12 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
             }
         }, "OharaRead")
         w.addJavascriptInterface(object {
+            @JavascriptInterface fun save(href: String, pos: String) {
+                if (t.private || !href.startsWith("http")) return
+                main.post { ScrollMemory.put(href, pos) }
+            }
+        }, "OharaPos")
+        w.addJavascriptInterface(object {
             @JavascriptInterface fun failed() { main.post { t.readerMode = false; Toast.show("Pas de texte principal trouvé : le mode lecture ne s'applique pas à cette page.") } }
         }, "OharaReader")
         w.addJavascriptInterface(object {
@@ -638,7 +663,7 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
                     if (id != null && i != null) offlineHtml(id, i)?.let { html ->
                         val f = Library.get(id) ?: return true
                         val real = f.chapters.getOrNull(i)?.url ?: Sources.of(f.site).chapterUrl(f, i)
-                        t.offline = true; t.url = real
+                        t.offline = true; t.offlineRef = "$id/$i"; t.url = real
                         view.loadDataWithBaseURL(real, html, "text/html", "utf-8", real)
                     }
                     return true
@@ -732,10 +757,15 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
             web?.takeIf { v -> runCatching { java.net.URI(v.url ?: "").host?.lowercase() == host }.getOrDefault(false) }
         }
         val po = pendingOffline
+        val reopen = t.offlineRef?.takeIf { t.offline && (po == null || po.first != t.id) }?.split('/')
+            ?.let { p -> p.getOrNull(1)?.toIntOrNull()?.let { i -> offlineHtml(p[0], i) } }
         if (po != null && po.first == t.id) {
             pendingOffline = null
             w.loadDataWithBaseURL(po.second, po.third, "text/html", "utf-8", po.second)
-        } else if (!t.isStart) load(t, w, t.url)
+        } else if (reopen != null) {
+            // onglet d'un chapitre téléchargé gardé à la fermeture d'Ohara
+            w.loadDataWithBaseURL(t.url, reopen, "text/html", "utf-8", t.url)
+        } else if (!t.isStart) { t.offline = false; load(t, w, t.url) }
         return w
     }
 

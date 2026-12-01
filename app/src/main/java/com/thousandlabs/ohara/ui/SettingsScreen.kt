@@ -212,6 +212,7 @@ fun AppIcon(bg: Int, fg: Int, size: Int = 64) {
 @Composable
 private fun ReadingSection() {
     SectionTitle("Pendant la lecture")
+    SwitchRow("Reprendre à la position de lecture", "Un chapitre rouvert (après avoir quitté Ohara, depuis la bibliothèque ou un onglet) revient là où vous en étiez, au milieu ou à la fin, au lieu de repartir du haut", ScrollMemory.enabled) { ScrollMemory.enabled = it }
     SwitchRow("Cacher les barres en lisant", "Les barres du haut et du bas disparaissent quand vous descendez dans une page, et reviennent quand vous remontez", BrowserHolder.autoHideBars) { BrowserHolder.autoHideBars = it }
     SwitchRow("Glisser pour changer de chapitre", "Tout en bas d'un chapitre, continuez à faire défiler vers le bas en gardant le doigt une seconde : chapitre suivant. Tout en haut, continuez vers le haut : chapitre précédent", PageTools.pullNav) { PageTools.pullNav = it }
     NightFilterSettings()

@@ -24,6 +24,7 @@ class OharaApp : Application() {
         com.thousandlabs.ohara.data.History.init(Library.dataDir())
         com.thousandlabs.ohara.data.Bookmarks.init(Library.dataDir())
         com.thousandlabs.ohara.ui.ReadTracker.init(Library.dataDir())
+        com.thousandlabs.ohara.ui.ScrollMemory.init(Library.dataDir())
         FandomIndex.init(Library.dataDir())
         Discover.init(Library.dataDir())
         Http.init(this)
