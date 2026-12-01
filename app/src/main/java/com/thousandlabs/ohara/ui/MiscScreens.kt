@@ -174,7 +174,8 @@ fun GuideScreen() {
 // ---------- Nouveautés de l'appli ----------
 
 private val VERSIONS = listOf(
-    "Défilement automatique — 1er décembre 2026" to listOf(
+    "Défilement automatique et fandoms de l'année — 1er décembre 2026" to listOf(
+        "Statistiques › « Fandoms de l'année » : vos fandoms classés sur l'année en cours, avec le temps, les mots, le nombre de fics et la part du temps de lecture de l'année.",
         "Menu › « Défilement automatique » : la page défile toute seule, pour lire sans toucher l'écran.",
         "Posez le doigt pour faire une pause, lâchez pour reprendre. Il continue de chapitre en chapitre tant qu'il est activé.",
         "Menu › « Vitesse » : cinq vitesses, de « Très lente » à « Très rapide », mémorisées pour la prochaine fois."

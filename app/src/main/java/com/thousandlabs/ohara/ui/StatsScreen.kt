@@ -235,6 +235,26 @@ fun StatsScreen() {
                 SectionTitle("Fandoms les plus lus")
                 topFandoms.forEach { (fd, p) -> SettingRow(fd, "${Stats.hours(p.first)} · ${Fmt.words(p.second).replace("?", "0")}") }
             }
+            // Fandoms de l'année en cours : temps, mots, nombre de fics et part du temps de lecture de l'année
+            val annee = Calendar.getInstance().get(Calendar.YEAR)
+            val parFicAnnee = remember(refresh, annee) { ReadingLog.ficsFor("%04d".format(Locale.ROOT, annee)) }
+            if (parFicAnnee.isNotEmpty()) {
+                val parId = fics.associateBy { it.id }
+                val totalAnnee = parFicAnnee.values.sumOf { it[1] }.coerceAtLeast(1)
+                val fandomsAnnee = parFicAnnee.entries.flatMap { (id, a) -> (parId[id]?.fandoms ?: emptyList()).map { fd -> Triple(fd, id, a) } }
+                    .groupBy { it.first }
+                    .map { (fd, l) -> Triple(fd, longArrayOf(l.sumOf { it.third[1] }, l.sumOf { it.third[0] }), l.map { it.second }.distinct().size) }
+                    .filter { it.second[0] >= 60 || it.second[1] > 0 }
+                    .sortedWith(compareByDescending<Triple<String, LongArray, Int>> { it.second[0] }.thenByDescending { it.second[1] })
+                if (fandomsAnnee.isNotEmpty()) {
+                    SectionTitle("Fandoms de $annee")
+                    fandomsAnnee.take(10).forEachIndexed { i, (fd, a, n) ->
+                        val part = (a[0] * 100 / totalAnnee).toInt()
+                        SettingRow("${i + 1}. $fd", "${Stats.hours(a[0])} · ${Fmt.words(a[1]).replace("?", "0")} · ${Fmt.plural(n, "fic")}" + if (part > 0) " · $part % du temps de l'année" else "")
+                    }
+                    if (fandomsAnnee.size > 10) SettingRow("Autres fandoms", "${fandomsAnnee.size - 10} de plus cette année")
+                }
+            }
             val topFics = fics.filter { it.secondsRead >= 60 || it.wordsRead > 0 }
                 .sortedWith(compareByDescending<Fic> { it.secondsRead }.thenByDescending { it.wordsRead }).take(8)
             if (topFics.isNotEmpty()) {

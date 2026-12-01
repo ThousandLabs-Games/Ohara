@@ -39,7 +39,7 @@ Ohara réunit au même endroit la recherche, la lecture, le téléchargement et 
 
 ### Statistiques
 - Temps de lecture juste (pauses de lecture comprises, arrêt après 2 min 30 sans geste ou appli en arrière-plan), mots du texte d'origine, chapitres lus, chaque chapitre compté une seule fois, WebNovel et mode Reader de SpaceBattles compris.
-- Graphique 7 jours, 30 jours ou 12 mois (temps, mots, chapitres), résumé du jour, de la semaine et du mois, jours d'affilée et record, meilleur jour, fandoms et fics les plus lus, temps restant estimé sur la fiche de chaque fic.
+- Graphique 7 jours, 30 jours ou 12 mois (temps, mots, chapitres), résumé du jour, de la semaine et du mois, jours d'affilée et record, meilleur jour, fandoms et fics les plus lus, fandoms de l'année (temps, mots, nombre de fics, part du temps de lecture), temps restant estimé sur la fiche de chaque fic.
 
 ### Lecture le soir et recherche
 - Rechercher dans les chapitres gardés sur le téléphone (toutes les fics ou une seule), sans connexion, sans tenir compte des majuscules ni des accents ; le chapitre s'ouvre avec le passage surligné.
