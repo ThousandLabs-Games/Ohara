@@ -124,8 +124,32 @@ var ss=segs(b);for(var k=0;k<ss.length;k++){var sg=ss[k];for(var i=0;i<sg.nodes.
 var off=sg.nodes[i].o+s.anchorOffset,line=sg.text.trim();if(line.length<=320)return line;
 var ph=sentences(sg.text);for(var j=0;j<ph.length;j++){if(off>=ph[j].s&&off<=ph[j].e)return ph[j].t.trim().slice(0,400);}return '';}}}
 var bt=(b.textContent||'').trim();return bt.length<=320?bt:'';}
+var STOP=' the a an then and but so or nor yet when if as at in on of for to from by with without after before while because since now well yes no oh hey this that these those it he she they we you i his her its their our my your what who whom why how where there here not just even still only also every each some all any '+
+'le la les un une des et mais ou puis quand si il elle ils elles on je tu nous vous ce cet cette ces son sa ses leur leurs mon ma mes ton ta tes dans sur sous avec sans pour par en au aux du de alors oui non qui que quoi '+
+'el los las y pero con por para yesterday today tomorrow later maybe meanwhile suddenly finally hier demain ensuite enfin pendant soudain ';
+var PART='(?:of|the|de|du|des|la|le|von|van|der|den|da|di|del|della|al|el|bin|ibn|y|e|zu|dos|das)';
+var W='(?:\\p{Lu}\\.|\\p{Lu}[\\p{L}\\p{M}\\d\u2019\'\\-]*)';
+var RW=new RegExp('^\\s+(?:'+PART+'\\s+)?('+W+')','u'),LW=new RegExp('('+W+')((?:\\s+'+PART+')?)\\s+$','u');
+var ONE=/^\p{Lu}[\p{L}\p{M}\d\u2019'\-]*\.?$/u;
+function stop(w){return STOP.indexOf(' '+w.toLowerCase().replace(/\.$/,'')+' ')>=0;}
+/* Appui long sur un mot qui commence par une majuscule : la sélection s'étend aux mots voisins du même nom
+   (« Captain » → « Captain America », « Peter » → « Peter Parker », « Monkey » → « Monkey D. Luffy »). */
+function expand(s){if(!s||s.rangeCount!==1)return false;var r=s.getRangeAt(0),n=r.startContainer;
+if(n!==r.endContainer||n.nodeType!==3)return false;var d=n.data,a=r.startOffset,b=r.endOffset;
+var w=d.slice(a,b).trim();if(!ONE.test(w)||stop(w))return false;
+a+=d.slice(a,b).indexOf(w);b=a+w.length;if(w.charAt(w.length-1)==='.'&&w.length>2){b--;}
+var x=window.__ohExp;if(x&&x.n===n&&a>=x.s&&b<=x.e)return false;
+var s0=a,e0=b,k=0,m;
+while(k<4&&(m=RW.exec(d.slice(e0)))){if(stop(m[1])&&!/^\p{Lu}\.$/u.test(m[1]))break;e0+=m[0].length;k++;}
+var j=0;while(j<3&&(m=LW.exec(d.slice(0,s0)))){if(stop(m[1]))break;s0-=m[0].length;j++;}
+if(s0===a&&e0===b)return false;
+var tail=d.slice(s0,e0).match(/['’]s$/);if(tail)e0-=2;
+window.__ohExp={n:n,s:s0,e:e0};
+try{var nr=document.createRange();nr.setStart(n,s0);nr.setEnd(n,e0);s.removeAllRanges();s.addRange(nr);}catch(z){return false;}
+return true;}
 document.addEventListener('selectionchange',function(){clearTimeout(t);t=setTimeout(function(){
 var s=window.getSelection();var txt=s?s.toString().trim():'';if(!txt){OharaSel.selection('','');return;}
+try{if(expand(s))return;}catch(z){}
 var p='';try{p=around(s);}catch(x){}OharaSel.selection(txt,p||txt);},350);});
 })();"""
 

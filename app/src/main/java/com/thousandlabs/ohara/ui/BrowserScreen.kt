@@ -862,10 +862,29 @@ private fun PrivateTint(private: Boolean, content: @Composable () -> Unit) {
     ), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
 }
 
+/**
+ * Libellé lisible d'une page : pour un chapitre d'une fic importée (adresse interne hors-ligne.ohara),
+ * le titre de la fic et le numéro du chapitre ; sinon le nom du site.
+ */
+internal fun pageLabel(url: String): String {
+    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return ""
+    val host = uri.host.orEmpty()
+    if (host != com.thousandlabs.ohara.sources.LocalSource.HOST) return host.removePrefix("www.").removePrefix("m.")
+    val parts = uri.path.orEmpty().trim('/').split('/')
+    val id = runCatching { java.net.URLDecoder.decode(parts.getOrNull(0).orEmpty(), "UTF-8") }.getOrDefault(parts.getOrNull(0).orEmpty())
+    val f = Library.get(id) ?: return "Bibliothèque Ohara"
+    val i = parts.getOrNull(1)?.toIntOrNull() ?: return f.title
+    return "${f.title} · Chapitre ${i + 1}"
+}
+
+internal fun isLocalPage(url: String) = runCatching { java.net.URI(url).host }.getOrNull() == com.thousandlabs.ohara.sources.LocalSource.HOST
+
 @Composable
 private fun AddressBar(t: Tab, editing: Boolean, onEdit: (Boolean) -> Unit) {
     val h = BrowserHolder
-    val host = remember(t.url) { runCatching { java.net.URI(t.url).host?.removePrefix("www.") }.getOrNull().orEmpty() }
+    val lib by Library.fics.collectAsState()
+    val host = remember(t.url, lib) { pageLabel(t.url) }
+    val local = remember(t.url) { isLocalPage(t.url) }
     var field by remember(editing) { mutableStateOf(if (editing && !t.isStart) t.url else "") }
     val focus = remember { FocusRequester() }
     val cs = MaterialTheme.colorScheme
@@ -894,7 +913,7 @@ private fun AddressBar(t: Tab, editing: Boolean, onEdit: (Boolean) -> Unit) {
                             .clickable { onEdit(true) }.padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(if (t.private) Icons.Outlined.VisibilityOff else if (t.offline) Icons.Outlined.WifiOff else if (t.isStart) Icons.Outlined.Search else Icons.Outlined.Lock, if (t.private) "Onglet privé" else null,
+                        Icon(if (t.private) Icons.Outlined.VisibilityOff else if (t.offline) Icons.Outlined.WifiOff else if (t.isStart) Icons.Outlined.Search else if (local) Icons.Outlined.LocalLibrary else Icons.Outlined.Lock, if (t.private) "Onglet privé" else null,
                             Modifier.size(16.dp), tint = cs.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -1430,7 +1449,7 @@ private fun TabCard(tb: Tab) {
     val h = BrowserHolder
     val cs = MaterialTheme.colorScheme
     val sel = h.tabs.indexOf(tb) == h.current
-    val host = runCatching { java.net.URI(tb.url).host?.removePrefix("www.")?.removePrefix("m.") }.getOrNull().orEmpty()
+    val host = pageLabel(tb.url)
     val head = when { sel -> cs.primary; tb.private -> Color(0xFF2E3034); else -> cs.surfaceContainerHighest }
     val onHead = when { sel -> cs.onPrimary; tb.private -> Color(0xFFE4E2DD); else -> cs.onSurface }
     Surface(
