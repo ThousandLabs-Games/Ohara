@@ -114,6 +114,7 @@ object Library {
         }
         if (deleteChapters) {
             runCatching { ficDir(id).deleteRecursively() }
+            runCatching { Covers.file(id).delete() }
             downloaded.remove(id)
             _downloadVersion.value++
         }

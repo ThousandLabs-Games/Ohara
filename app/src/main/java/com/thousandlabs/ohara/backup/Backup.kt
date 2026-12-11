@@ -73,6 +73,13 @@ object Backup {
             z.text("reglages.json", prefsToJson().toString())
             // favoris, historique et fics en cours de découverte (pas encore dans la bibliothèque)
             EXTRA_FILES.forEach { n -> File(Library.dataDir(), n).takeIf { it.exists() }?.let { z.text("extra/$n", it.readText()) } }
+            // couvertures personnalisées
+            fics.filter { com.thousandlabs.ohara.data.Covers.has(it) }.forEach { f ->
+                val file = com.thousandlabs.ohara.data.Covers.file(f.id)
+                z.putNextEntry(ZipEntry("couvertures/${file.name}"))
+                file.inputStream().use { it.copyTo(z) }
+                z.closeEntry()
+            }
             if (withChapters) fics.forEachIndexed { i, f ->
                 onProgress("Chapitres : ${i + 1}/${fics.size} — ${f.title}")
                 val dir = Library.ficDir(f.id)
@@ -112,6 +119,7 @@ object Backup {
         // fics importées livrées par morceaux : « from » = index du premier chapitre contenu dans le fichier
         val starts = HashMap<String, Int>()
         val tmp = File(Library.dataDir(), "restauration").apply { deleteRecursively(); mkdirs() }
+        val coverTmp = File(Library.dataDir(), "restauration_couvertures").apply { deleteRecursively(); mkdirs() }
         var chapters = 0
         ZipInputStream(input.buffered()).use { z ->
             while (true) {
@@ -131,6 +139,10 @@ object Backup {
                     name == "journal.json" -> journal = JSONObject(z.readBytes().toString(Charsets.UTF_8))
                     name == "reglages.json" -> prefs = JSONObject(z.readBytes().toString(Charsets.UTF_8))
                     name.startsWith("extra/") && name.removePrefix("extra/") in EXTRA_FILES -> extras[name.removePrefix("extra/")] = z.readBytes().toString(Charsets.UTF_8)
+                    name.startsWith("couvertures/") && !e.isDirectory && name.count { it == '/' } == 1 -> {
+                        val n = name.removePrefix("couvertures/").substringBeforeLast('.') + ".jpg"
+                        File(coverTmp, n).outputStream().use { z.copyTo(it) }
+                    }
                     name.startsWith("chapitres/") && !e.isDirectory -> {
                         val f = File(tmp, name.removePrefix("chapitres/"))
                         f.parentFile?.mkdirs()
@@ -143,7 +155,7 @@ object Backup {
             }
         }
         if (manifest?.optString("app") != "Ohara" || fics == null) {
-            tmp.deleteRecursively()
+            tmp.deleteRecursively(); coverTmp.deleteRecursively()
             throw IOException("Ce fichier n'est pas une sauvegarde Ohara.")
         }
         val list = fics!!
@@ -193,6 +205,14 @@ object Backup {
             }
         }
         tmp.deleteRecursively()
+        // couvertures : l'image du fichier remplace celle du téléphone pour la même fic
+        val coverNames = coverTmp.listFiles()?.map { it.name }?.toSet().orEmpty()
+        coverTmp.listFiles()?.forEach { file ->
+            val t = File(com.thousandlabs.ohara.data.Covers.dir(), file.name)
+            if (!file.renameTo(t)) file.copyTo(t, overwrite = true)
+        }
+        coverTmp.deleteRecursively()
+        com.thousandlabs.ohara.data.Covers.refresh(list.map { it.id }.filter { com.thousandlabs.ohara.data.Covers.fileName(it) in coverNames })
         // favoris, historique : remplacés, ou ajoutés à ceux du téléphone en fusion
         extras["favoris.json"]?.let { txt ->
             if (replace) com.thousandlabs.ohara.data.SafeFile.write(File(Library.dataDir(), "favoris.json"), txt)

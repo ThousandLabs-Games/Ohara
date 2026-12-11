@@ -34,6 +34,8 @@ Ohara réunit au même endroit la recherche, la lecture, le téléchargement et 
 - Remplie toute seule : une fic y entre après 10 000 mots lus (réglable), et se rouvre à la dernière page lue, avec « Précédemment » (phrases clés des derniers chapitres lus) après une semaine sans l'ouvrir.
 - Collections automatiques : mises à jour ce mois-ci, actives et prometteuses, presque à jour, à rattraper, longues, courtes, en pause, par fandom et par type.
 - Étagères (À lire, En cours, Favoris, Pour Claude, Déjà lues, Abandonnées et les vôtres), note sur 10, commentaire, raison d'abandon, fiches personnages.
+- Statut de chaque fic au choix (En cours, Terminée, En pause, Abandonnée par l'auteur), gardé face aux vérifications du site ; une fic terminée lue jusqu'au bout passe d'elle-même dans « Déjà lues ».
+- Couvertures : automatiques aux couleurs du fandom (titre, auteur, cadre), ou image de la galerie recadrée au format livre ; description prête à coller dans un générateur d'images ; affichage de la bibliothèque en couvertures.
 - Badges : nouveaux chapitres, fic terminée, inactive, supprimée du site ; doublons FanFiction.net / SpaceBattles fusionnés.
 - Chapitres lus gardés sur le téléphone ; téléchargement complet au choix ; « Téléchargements » affiche les chapitres comme des pages, sans connexion.
 - « Envoyer à Claude » en un geste (fichiers et consigne choisie vers l'appli Claude), avec compteur, annulation et préparation qui continue en arrière-plan (notification « Prêt à envoyer à Claude ») ; exports EPUB, TXT et Pack Claude.
@@ -53,7 +55,7 @@ Ohara réunit au même endroit la recherche, la lecture, le téléchargement et 
 - Filtre anti-déchets toujours actif (harem, fics « react », fics chinoises récentes, System et transmigration de mauvaise qualité), dossier « Masquées ».
 
 ### Le reste
-- Sauvegarde et restauration dans un seul fichier `.ohara`, statistiques de lecture, verrouillage par empreinte.
+- Sauvegarde et restauration dans un seul fichier `.ohara` (couvertures comprises), statistiques de lecture, verrouillage par empreinte.
 - Quatre icônes qui suivent le moment de la journée (changement à l'heure de chaque tranche, ou icône fixe appliquée tout de suite depuis les réglages), mises à jour depuis les versions GitHub, guide « Comment faire » intégré.
 
 ## Installation

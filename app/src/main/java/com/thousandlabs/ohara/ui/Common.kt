@@ -1,6 +1,7 @@
 package com.thousandlabs.ohara.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -165,23 +168,114 @@ private val COVER_COLORS = listOf(
     Color(0xFF8A3B2E) to Color(0xFF52201A), Color(0xFF3E6F7A) to Color(0xFF223F47), Color(0xFF5A6B2E) to Color(0xFF333E17)
 )
 
-/** Couverture dessinée : couleur du fandom, initiales du titre, site. Les sites de fics n'ont presque jamais de vraie couverture. */
+/** Couleurs propres aux fandoms les plus lus (mot cherché dans le nom du fandom), les autres prennent une couleur fixe d'après leur nom. */
+private val FANDOM_COLORS = listOf(
+    listOf("naruto", "boruto") to (Color(0xFFB4532A) to Color(0xFF4F1E0C)),
+    listOf("one piece") to (Color(0xFF9E2B25) to Color(0xFF3F0F0D)),
+    listOf("spider-man", "spiderman", "spider man") to (Color(0xFFA3222D) to Color(0xFF1B2856)),
+    listOf("x-men", "x men") to (Color(0xFF2F4F8A) to Color(0xFF2A1A08)),
+    listOf("marvel", "avengers", "iron man", "thor", "captain america") to (Color(0xFF8E1F2F) to Color(0xFF240A11)),
+    listOf("dragon ball", "dbz") to (Color(0xFFC0741E) to Color(0xFF4F250A)),
+    listOf("hero academia", "boku no hero", "mha") to (Color(0xFF2F6E4F) to Color(0xFF10301F)),
+    listOf("dxd") to (Color(0xFF7A1630) to Color(0xFF250812)),
+    listOf("harry potter") to (Color(0xFF6B1F1F) to Color(0xFF2C1C0B)),
+    listOf("bleach") to (Color(0xFF3A3A46) to Color(0xFF0E0E13)),
+    listOf("jujutsu") to (Color(0xFF3B2E6B) to Color(0xFF130F26)),
+    listOf("pokemon", "pokémon") to (Color(0xFF2C5AA0) to Color(0xFF8A6A12)),
+    listOf("dc", "batman", "superman", "justice league") to (Color(0xFF263A5C) to Color(0xFF0B1220))
+)
+
+private fun coverColors(fic: Fic): Pair<Color, Color> {
+    val all = fic.fandoms.joinToString(" ").lowercase()
+    FANDOM_COLORS.firstOrNull { (keys, _) -> keys.any { k -> if (k.length <= 3) Regex("\\b${Regex.escape(k)}\\b").containsMatchIn(all) else all.contains(k) } }
+        ?.let { return it.second }
+    val key = fic.fandoms.firstOrNull() ?: fic.title
+    return COVER_COLORS[(key.lowercase().hashCode() and 0x7fffffff) % COVER_COLORS.size]
+}
+
+/**
+ * Couverture d'une fic, au format livre (2 × 3).
+ * Image personnalisée si le lecteur en a choisi une (ou si le fichier importé en apporte une) ;
+ * sinon couverture dessinée : couleurs du fandom, cadre fin, titre en entier (initiales sur les petites vignettes), auteur.
+ */
 @Composable
 fun CoverTile(fic: Fic, width: androidx.compose.ui.unit.Dp = 48.dp) {
-    val key = fic.fandoms.firstOrNull() ?: fic.title
-    val (c1, c2) = COVER_COLORS[(key.lowercase().hashCode() and 0x7fffffff) % COVER_COLORS.size]
-    val initials = fic.title.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() && it.lowercase() !in setOf("the", "a", "of", "an", "and", "le", "la", "les", "de", "in") }
-        .take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
-    val h = width * 1.42f
+    val h = width / com.thousandlabs.ohara.data.Covers.RATIO
+    val img = androidx.compose.runtime.remember(fic.id, fic.coverVersion) { runCatching { com.thousandlabs.ohara.data.Covers.load(fic) }.getOrNull() }
+    val radius = if (width >= 64.dp) 8.dp else 6.dp
+    Box(Modifier.width(width).height(h).clip(RoundedCornerShape(radius))) {
+        if (img != null) {
+            androidx.compose.foundation.Image(img, contentDescription = "Couverture de ${fic.title}", modifier = Modifier.width(width).height(h),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        } else AutoCover(fic, width, h)
+        // tranche du livre
+        Box(Modifier.align(Alignment.CenterStart).width(if (width >= 64.dp) 4.dp else 3.dp).height(h)
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent))))
+    }
+}
+
+@Composable
+private fun AutoCover(fic: Fic, width: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp) {
+    val (c1, c2) = coverColors(fic)
+    val serif = androidx.compose.ui.text.font.FontFamily.Serif
+    val ink = Color.White
     Box(
-        Modifier.width(width).height(h).clip(RoundedCornerShape(6.dp))
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c1, c2)))
+        Modifier.width(width).height(h)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c1, c2)))
+            .drawBehind {
+                // fines diagonales et lumière douce en haut : un papier travaillé plutôt qu'un aplat
+                val step = 9.dp.toPx()
+                var x = -size.height
+                while (x < size.width) {
+                    drawLine(Color.White.copy(alpha = 0.035f), androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), strokeWidth = 1f)
+                    x += step
+                }
+                drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.3f, size.height * 0.15f), radius = size.width * 0.9f))
+                // cadre fin à l'intérieur
+                val inset = (if (width >= 64.dp) 6.dp else 3.dp).toPx()
+                drawRect(Color.White.copy(alpha = 0.38f), topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                    size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f))
+            }
     ) {
-        Text(initials, modifier = Modifier.align(Alignment.Center), color = Color.White.copy(alpha = 0.92f),
-            fontSize = (width.value * 0.36f).sp, fontWeight = FontWeight.SemiBold, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
-        Text(fic.site.short, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), color = Color.White.copy(alpha = 0.7f),
-            fontSize = (width.value * 0.17f).sp, fontWeight = FontWeight.Medium)
-        Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(h).background(Color.Black.copy(alpha = 0.18f)))
+        if (width < 64.dp) {
+            val initials = fic.title.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() && it.lowercase() !in setOf("the", "a", "of", "an", "and", "le", "la", "les", "de", "in") }
+                .take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
+            Text(initials, modifier = Modifier.align(Alignment.Center), color = ink.copy(alpha = 0.94f),
+                fontSize = (width.value * 0.34f).sp, fontWeight = FontWeight.SemiBold, fontFamily = serif)
+            Text(fic.site.short, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp), color = ink.copy(alpha = 0.7f),
+                fontSize = (width.value * 0.15f).sp, fontWeight = FontWeight.Medium)
+        } else {
+            val w = width.value
+            val len = fic.title.length
+            val titleSize = w * when { len > 70 -> 0.095f; len > 40 -> 0.11f; len > 20 -> 0.13f; else -> 0.155f }
+            Column(Modifier.fillMaxSize().padding(horizontal = (w * 0.12f).dp, vertical = (w * 0.13f).dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(fic.fandoms.firstOrNull()?.uppercase() ?: fic.site.label.uppercase(), color = ink.copy(alpha = 0.75f),
+                    fontSize = (w * 0.062f).sp, letterSpacing = (w * 0.012f).sp, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Spacer(Modifier.weight(1f))
+                Text(fic.title, color = ink, fontFamily = serif, fontWeight = FontWeight.SemiBold, fontSize = titleSize.sp,
+                    lineHeight = (titleSize * 1.15f).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 6, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height((w * 0.06f).dp))
+                // filet orné : trait, losange, trait
+                Canvas(Modifier.width((w * 0.5f).dp).height((w * 0.05f).dp)) {
+                    val cy = size.height / 2; val d = size.height / 2
+                    val col = Color.White.copy(alpha = 0.6f)
+                    drawLine(col, androidx.compose.ui.geometry.Offset(0f, cy), androidx.compose.ui.geometry.Offset(size.width / 2 - d * 1.8f, cy), strokeWidth = 1f)
+                    drawLine(col, androidx.compose.ui.geometry.Offset(size.width / 2 + d * 1.8f, cy), androidx.compose.ui.geometry.Offset(size.width, cy), strokeWidth = 1f)
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width / 2, cy - d); lineTo(size.width / 2 + d, cy); lineTo(size.width / 2, cy + d); lineTo(size.width / 2 - d, cy); close()
+                    }
+                    drawPath(path, col, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f))
+                }
+                Spacer(Modifier.weight(1f))
+                if (fic.author.isNotBlank()) Text(fic.author, color = ink.copy(alpha = 0.85f), fontFamily = serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    fontSize = (w * 0.075f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

@@ -5,6 +5,15 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -129,6 +138,7 @@ fun LibraryTab() {
     var shelfMenu by remember { mutableStateOf(false) }
     var newShelf by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var gridView by rememberSaveable { mutableStateOf(Prefs.getBool("lib_grid", false)) }
     @Suppress("UNUSED_EXPRESSION") pv
     val sort = LibSort.entries[sortIdx.coerceIn(0, LibSort.entries.lastIndex)]
 
@@ -170,13 +180,25 @@ fun LibraryTab() {
                             DropdownMenu(shelfMenu, onDismissRequest = { shelfMenu = false }) {
                                 Shelves.all().forEach { (id, label) ->
                                     DropdownMenuItem(text = { Text("Ranger dans « $label »") }, onClick = {
-                                        selection.forEach { Library.setShelf(it, id, true) }
-                                        if (id == Shelves.READING || id == Shelves.DONE || id == Shelves.ABANDONED) selection.forEach { fid ->
-                                            Library.update(fid) { f -> f.copy(shelves = f.shelves - Shelves.TO_READ) }
+                                        val states = setOf(Shelves.READING, Shelves.DONE, Shelves.ABANDONED)
+                                        selection.forEach { fid ->
+                                            Library.update(fid) { f ->
+                                                // « En cours », « Déjà lues » et « Abandonnées » s'excluent
+                                                if (id in states) f.copy(shelves = f.shelves - states - Shelves.TO_READ + id) else f.copy(shelves = f.shelves + id)
+                                            }
                                         }
                                         shelfMenu = false; Toast.show("Rangées dans « $label »."); selection = emptySet()
                                     })
                                 }
+                                androidx.compose.material3.HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Marquer comme terminées") }, leadingIcon = { Icon(Icons.Outlined.TaskAlt, null) }, onClick = {
+                                    selection.mapNotNull { Library.get(it) }.forEach { setStatus(it, com.thousandlabs.ohara.data.FicStatus.COMPLETE) }
+                                    shelfMenu = false; Toast.show("Marquées « Terminée »."); selection = emptySet()
+                                })
+                                DropdownMenuItem(text = { Text("Marquer comme en cours") }, leadingIcon = { Icon(Icons.Outlined.Autorenew, null) }, onClick = {
+                                    selection.mapNotNull { Library.get(it) }.forEach { setStatus(it, com.thousandlabs.ohara.data.FicStatus.ONGOING) }
+                                    shelfMenu = false; Toast.show("Marquées « En cours »."); selection = emptySet()
+                                })
                                 if (shelf.isNotEmpty()) DropdownMenuItem(text = { Text("Retirer de « ${Shelves.label(shelf)} »") }, onClick = {
                                     selection.forEach { Library.setShelf(it, shelf, false) }; shelfMenu = false; selection = emptySet()
                                 })
@@ -207,6 +229,9 @@ fun LibraryTab() {
                             Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search, "Chercher dans la bibliothèque")
                         }
                         if (!searching) {
+                            IconButton(onClick = { gridView = !gridView; Prefs.putBool("lib_grid", gridView) }) {
+                                Icon(if (gridView) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView, if (gridView) "Affichage en liste" else "Affichage en couvertures")
+                            }
                             IconButton(onClick = { Nav.push(Screen.Add) }) { Icon(Icons.Outlined.Add, "Ajouter des fics") }
                             IconButton(onClick = { UpdateChecker.checkAll(context.applicationContext); Toast.show("Recherche de nouveaux chapitres…") }) {
                                 Icon(Icons.Outlined.Refresh, "Vérifier les nouveaux chapitres")
@@ -310,7 +335,23 @@ fun LibraryTab() {
                         }
                         Spacer(Modifier.height(8.dp))
                     }
-                    items(shown, key = { it.id }) { f ->
+                    if (gridView) {
+                        val rows = shown.chunked(3)
+                        items(rows, key = { r -> "g" + r.first().id }) { r ->
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                r.forEach { f ->
+                                    Box(Modifier.weight(1f)) {
+                                        CoverCell(f, f.id in selection,
+                                            onLongClick = { selection = if (f.id in selection) selection - f.id else selection + f.id }) {
+                                            if (selection.isNotEmpty()) selection = if (f.id in selection) selection - f.id else selection + f.id
+                                            else Nav.openFic(f.id)
+                                        }
+                                    }
+                                }
+                                repeat(3 - r.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    } else items(shown, key = { it.id }) { f ->
                         FicRow(
                             f, showProgress = true, selected = f.id in selection,
                             onLongClick = { selection = if (f.id in selection) selection - f.id else selection + f.id },
@@ -530,5 +571,33 @@ private fun CollectionCard(c: com.thousandlabs.ohara.discover.Collections.Coll, 
         Text(c.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text("${Fmt.plural(c.size, "fic")} · ${c.subtitle}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Une fic en affichage « couvertures » : couverture, titre, progression ; appui long pour sélectionner, « i » pour la fiche. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun CoverCell(f: Fic, selected: Boolean, onLongClick: () -> Unit, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            CoverTile(f, maxWidth)
+            if (selected) Box(Modifier.matchParentSize().clip(RoundedCornerShape(8.dp)).background(cs.primary.copy(alpha = 0.35f))) {
+                Icon(Icons.Outlined.CheckCircle, null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(36.dp))
+            }
+            if (f.newChapters > 0) Text("+${f.newChapters}", color = cs.onPrimary, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(cs.primary, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+            Icon(Icons.Outlined.Info, "Fiche de la fic", tint = Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(26.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Color.Black.copy(alpha = 0.4f)).clickable { Nav.push(Screen.FicDetail(f.id)) }.padding(4.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(f.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        val total = f.totalChapters
+        if (total > 0 && f.maxChapterRead >= 0) {
+            Spacer(Modifier.height(4.dp))
+            LinearProgressIndicator(progress = { ((f.maxChapterRead + 1).toFloat() / total).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(3.dp), color = cs.primary, trackColor = cs.surfaceVariant)
+        }
     }
 }

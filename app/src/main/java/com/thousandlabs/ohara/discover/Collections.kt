@@ -36,7 +36,7 @@ object Collections {
         add("longues", "Très longues", "Plus de 200 000 mots", { it.words > 200_000 })
         add("courtes", "Pour une soirée", "Moins de 40 000 mots", { it.words in 1..40_000 })
         add("pause", "En pause depuis plus d'un an", "Pas terminées, pas de nouvelle depuis un an",
-            { it.status != FicStatus.COMPLETE && it.updated in 1..(now - 365 * DAY) })
+            { it.status == FicStatus.HIATUS || (it.status != FicStatus.COMPLETE && it.status != FicStatus.DROPPED && it.updated in 1..(now - 365 * DAY)) })
         add("oubliees", "Pas rouvertes depuis longtemps", "Commencées, puis laissées plus de deux mois",
             { it.lastOpened in 1..(now - 60 * DAY) && Shelves.DONE !in it.shelves && alive(it) })
         add("terminees", "Terminées", "L'auteur a fini l'histoire", { it.status == FicStatus.COMPLETE })

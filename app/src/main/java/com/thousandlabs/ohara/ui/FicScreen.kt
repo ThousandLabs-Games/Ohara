@@ -8,6 +8,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import com.thousandlabs.ohara.data.Site
+import com.thousandlabs.ohara.data.FicStatus
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -130,6 +135,7 @@ fun FicScreen(ficId: String, preview: Fic?) {
     var charNew by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var showAllChapters by remember { mutableStateOf(false) }
+    var coverSheet by remember { mutableStateOf(false) }
     val types = remember(fic) { Types.detect(fic) }
     val detail = remember(fic) { Scoring.detail(fic) }
 
@@ -177,7 +183,12 @@ fun FicScreen(ficId: String, preview: Fic?) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Row {
-                        CoverTile(fic, 76.dp)
+                        Box(if (inLib != null) Modifier.clickable { coverSheet = true } else Modifier) {
+                            CoverTile(fic, 96.dp)
+                            if (inLib != null) Icon(Icons.Outlined.Edit, "Changer la couverture", tint = Color.White,
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).size(22.dp)
+                                    .background(Color.Black.copy(alpha = 0.45f), androidx.compose.foundation.shape.CircleShape).padding(4.dp))
+                        }
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
                             Text(fic.title, style = MaterialTheme.typography.headlineSmall)
@@ -291,10 +302,30 @@ fun FicScreen(ficId: String, preview: Fic?) {
             // Partie personnelle
             if (inLib != null) {
                 item {
+                    SectionTitle("Statut de la fic")
+                    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(FicStatus.ONGOING, FicStatus.COMPLETE, FicStatus.HIATUS, FicStatus.DROPPED).forEach { st ->
+                            FilterChip(selected = inLib.status == st, onClick = { setStatus(inLib, st) }, label = { Text(st.label) })
+                        }
+                    }
+                    Text(
+                        when {
+                            inLib.site == Site.LOCAL -> "Fic importée : le statut se choisit ici, ou arrive avec le fichier."
+                            inLib.statusByUser -> "Choisi à la main : les vérifications sur le site ne le changent plus."
+                            else -> "Repris du site à chaque vérification, tant que vous ne le changez pas."
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                    )
+                    if (inLib.statusByUser && inLib.site != Site.LOCAL) TextButton(onClick = {
+                        Library.update(fic.id) { it.copy(statusByUser = false) }
+                        UpdateChecker.checkAll(context.applicationContext, listOf(fic.id))
+                        Toast.show("Le statut suivra de nouveau le site.")
+                    }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Suivre le statut du site") }
                     SectionTitle("Étagères")
                     FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Shelves.all().forEach { (id, label) ->
-                            FilterChip(selected = id in inLib.shelves, onClick = { Library.setShelf(fic.id, id, id !in inLib.shelves) }, label = { Text(label) })
+                            FilterChip(selected = id in inLib.shelves, onClick = { toggleShelf(inLib, id) }, label = { Text(label) })
                         }
                     }
                     SectionTitle("Ma note")
@@ -376,6 +407,7 @@ fun FicScreen(ficId: String, preview: Fic?) {
         }
     }
 
+    if (coverSheet && inLib != null) CoverSheet(inLib) { coverSheet = false }
     if (exportSheet) ExportSheet(fic, inLib != null) { exportSheet = false }
     if (claudeSheet) ClaudeSheet(inLib ?: fic) { claudeSheet = false }
 
@@ -528,4 +560,27 @@ fun ExportSheet(fic: Fic, inLibrary: Boolean, onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/** « En cours », « Déjà lues » et « Abandonnées » s'excluent : en choisir une retire les deux autres (et « À lire »). */
+private val READING_STATES = setOf(Shelves.READING, Shelves.DONE, Shelves.ABANDONED)
+
+fun toggleShelf(f: Fic, id: String) {
+    val on = id !in f.shelves
+    Library.update(f.id) { cur ->
+        if (!on) cur.copy(shelves = cur.shelves - id)
+        else if (id in READING_STATES) cur.copy(shelves = cur.shelves - READING_STATES - Shelves.TO_READ + id)
+        else cur.copy(shelves = cur.shelves + id)
+    }
+}
+
+/** Statut choisi à la main. Une fic terminée déjà lue jusqu'au bout passe aussi dans « Déjà lues ». */
+fun setStatus(f: Fic, st: FicStatus) {
+    val readAll = f.totalChapters > 0 && f.maxChapterRead >= f.totalChapters - 1
+    val toDone = st == FicStatus.COMPLETE && readAll && Shelves.DONE !in f.shelves && Shelves.ABANDONED !in f.shelves
+    Library.update(f.id) { cur ->
+        cur.copy(status = st, statusByUser = true, completedAlert = false,
+            shelves = if (toDone) cur.shelves - READING_STATES - Shelves.TO_READ + Shelves.DONE else cur.shelves)
+    }
+    Toast.show(if (toDone) "Marquée « Terminée » et rangée dans « Déjà lues »." else "Statut : ${st.label}.")
 }

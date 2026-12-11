@@ -12,4 +12,14 @@ object SafeFile {
             if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() }
         }
     }
+
+    /** Même principe pour un fichier binaire (image). */
+    fun writeBytes(f: File, fill: (java.io.OutputStream) -> Unit) {
+        runCatching {
+            f.parentFile?.mkdirs()
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.outputStream().use(fill)
+            if (!tmp.renameTo(f)) { tmp.copyTo(f, overwrite = true); tmp.delete() }
+        }
+    }
 }

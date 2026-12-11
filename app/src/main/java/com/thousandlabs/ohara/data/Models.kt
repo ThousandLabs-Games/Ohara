@@ -20,6 +20,8 @@ enum class Site(val code: String, val label: String, val short: String) {
 enum class FicStatus(val code: String, val label: String) {
     COMPLETE("complete", "Terminée"),
     ONGOING("ongoing", "En cours"),
+    HIATUS("hiatus", "En pause"),
+    DROPPED("dropped", "Abandonnée par l'auteur"),
     UNKNOWN("unknown", "Statut inconnu");
 
     companion object {
@@ -132,7 +134,11 @@ data class Fic(
     val altUrls: List<String> = emptyList(),
     val lastChecked: Long = 0,
     val secondsRead: Long = 0,
-    val wordsRead: Long = 0
+    val wordsRead: Long = 0,
+    /** Statut choisi à la main : les vérifications sur le site ne le remplacent plus. */
+    val statusByUser: Boolean = false,
+    /** Couverture personnalisée (image gardée sur le téléphone) : date de la dernière image, 0 = couverture automatique. */
+    val coverVersion: Long = 0
 ) {
     val fandomLabel: String get() = fandoms.joinToString(" × ").ifEmpty { "Fandom inconnu" }
 
@@ -157,6 +163,8 @@ data class Fic(
         put("newCh", newChapters); put("doneAlert", completedAlert); put("deleted", deletedFromSite)
         put("alt", JSONArray(altUrls)); put("checked", lastChecked)
         put("secRead", secondsRead); put("wRead", wordsRead)
+        if (statusByUser) put("stUser", true)
+        if (coverVersion > 0) put("cv", coverVersion)
     }
 
     companion object {
@@ -184,7 +192,8 @@ data class Fic(
             highlights = o.optJSONArray("hl")?.let { a -> List(a.length()) { Highlight.fromJson(a.getJSONObject(it)) } } ?: emptyList(),
             newChapters = o.optInt("newCh"), completedAlert = o.optBoolean("doneAlert"),
             deletedFromSite = o.optBoolean("deleted"), altUrls = o.optJSONArray("alt").strings(),
-            lastChecked = o.optLong("checked"), secondsRead = o.optLong("secRead"), wordsRead = o.optLong("wRead")
+            lastChecked = o.optLong("checked"), secondsRead = o.optLong("secRead"), wordsRead = o.optLong("wRead"),
+            statusByUser = o.optBoolean("stUser"), coverVersion = o.optLong("cv")
         )
 
         fun makeId(site: Site, storyId: String) = "${site.code}:$storyId"
@@ -200,7 +209,12 @@ data class Fic(
         summary = n.summary.ifEmpty { summary }, rating = n.rating.ifEmpty { rating },
         language = n.language.ifEmpty { language }, genres = n.genres.ifEmpty { genres },
         characters = n.characters.ifEmpty { characters }, tags = n.tags.ifEmpty { tags },
-        status = if (n.status != FicStatus.UNKNOWN) n.status else status,
+        // statut choisi à la main : gardé, sauf pour une fic importée dont le nouveau fichier précise son statut
+        status = when {
+            n.status == FicStatus.UNKNOWN -> status
+            statusByUser && site != Site.LOCAL -> status
+            else -> n.status
+        },
         words = if (n.words > 0) n.words else words,
         chapterCount = if (n.totalChapters > 0) n.totalChapters else chapterCount,
         chapters = n.chapters.ifEmpty { chapters },

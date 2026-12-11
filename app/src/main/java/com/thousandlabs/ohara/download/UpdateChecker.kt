@@ -63,7 +63,7 @@ object UpdateChecker {
                 val info = Sources.of(old.site).fetchInfo(old.storyId)
                 // fiche jamais complétée (fic entrée par la lecture) : le premier compte n'est pas une nouveauté
                 val diff = if (old.chapters.isEmpty()) 0 else info.totalChapters - old.totalChapters
-                val becameComplete = info.status == FicStatus.COMPLETE && old.status != FicStatus.COMPLETE
+                val becameComplete = info.status == FicStatus.COMPLETE && old.status != FicStatus.COMPLETE && !old.statusByUser
                 val hadAll = old.totalChapters > 0 && Library.downloadedCount(old.id) >= old.totalChapters
                 Library.upsert(info)
                 Library.update(old.id) {
