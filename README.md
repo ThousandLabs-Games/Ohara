@@ -35,7 +35,7 @@ Ohara réunit au même endroit la recherche, la lecture, le téléchargement et 
 - Collections automatiques : mises à jour ce mois-ci, actives et prometteuses, presque à jour, à rattraper, longues, courtes, en pause, par fandom et par type.
 - Étagères (À lire, En cours, Favoris, Pour Claude, Déjà lues, Abandonnées et les vôtres), note sur 10, commentaire, raison d'abandon, fiches personnages.
 - Statut de chaque fic au choix (En cours, Terminée, En pause, Abandonnée par l'auteur), gardé face aux vérifications du site ; une fic terminée lue jusqu'au bout passe d'elle-même dans « Déjà lues ».
-- Couvertures : automatiques aux couleurs du fandom (titre, auteur, cadre), ou image de la galerie recadrée au format livre ; description prête à coller dans un générateur d'images ; affichage de la bibliothèque en couvertures.
+- Couvertures : automatiques aux couleurs du fandom (titre, auteur, cadre), ou image de la galerie ou du presse-papier, recadrée au format livre ; description détaillée prête à coller dans un générateur d'images (personnages, symboles du résumé, décor, style selon le fandom, titre dans l'image) ; affichage de la bibliothèque en couvertures.
 - Badges : nouveaux chapitres, fic terminée, inactive, supprimée du site ; doublons FanFiction.net / SpaceBattles fusionnés.
 - Chapitres lus gardés sur le téléphone ; téléchargement complet au choix ; « Téléchargements » affiche les chapitres comme des pages, sans connexion.
 - « Envoyer à Claude » en un geste (fichiers et consigne choisie vers l'appli Claude), avec compteur, annulation et préparation qui continue en arrière-plan (notification « Prêt à envoyer à Claude ») ; exports EPUB, TXT et Pack Claude.

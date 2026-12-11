@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
@@ -89,6 +90,10 @@ fun CoverSheet(fic: Fic, onDismiss: () -> Unit) {
             SettingRow("Choisir une image", "Dans la galerie, puis recadrage au format livre", Icons.Outlined.Image, onClick = {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             })
+            SettingRow("Coller l'image copiée", "Image copiée depuis Gemini, la galerie ou une autre appli (appui long › Copier)", Icons.Outlined.ContentPaste, onClick = {
+                val uri = clipboardImage(context)
+                if (uri != null) picked = uri else Toast.show("Le presse-papier ne contient pas d'image. Copiez d'abord l'image (appui long › Copier).")
+            })
             if (Covers.has(fic)) SettingRow("Couverture automatique", "Retirer l'image personnalisée", Icons.Outlined.Restore, onClick = {
                 Covers.remove(fic.id); Toast.show("Couverture automatique rétablie."); onDismiss()
             })
@@ -100,6 +105,18 @@ fun CoverSheet(fic: Fic, onDismiss: () -> Unit) {
     }
 
     picked?.let { uri -> CoverCropDialog(uri, fic.id, onClose = { saved -> picked = null; if (saved) onDismiss() }) }
+}
+
+/** Image du presse-papier (adresse content:// d'une image copiée), ou null. */
+private fun clipboardImage(context: Context): Uri? {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = cm.primaryClip ?: return null
+    for (i in 0 until clip.itemCount) {
+        val uri = clip.getItemAt(i).uri ?: continue
+        val type = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        if (type == null || type.startsWith("image/") || clip.description.hasMimeType("image/*")) return uri
+    }
+    return null
 }
 
 private fun copyText(context: Context, text: String) {
@@ -236,21 +253,79 @@ private fun decode(context: Context, uri: Uri): Bitmap? {
     return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rotation) }, true)
 }
 
-/** Description en anglais d'une couverture, à coller dans un générateur d'images. */
+/**
+ * Description détaillée, en anglais, d'une couverture à faire dessiner par un générateur d'images
+ * (structure éprouvée : sujet, éléments de l'histoire, arrière-plan, style, titre écrit dans l'image, à éviter).
+ * Tout vient de la fiche : titre, fandoms, personnages, genres, résumé.
+ */
 object CoverPrompt {
+    private val ANIME = listOf("naruto", "boruto", "one piece", "dragon ball", "hero academia", "boku no hero", "dxd", "bleach", "jujutsu",
+        "demon slayer", "kimetsu", "hunter", "attack on titan", "shingeki", "fairy tail", "pokemon", "pokémon", "sword art", "overlord",
+        "one punch", "mob psycho", "saiki", "chainsaw", "black clover", "fate", "evangelion", "re:zero", "konosuba", "tensei", "slime", "anime", "manga")
+    private val COMICS = listOf("marvel", "spider", "avengers", "x-men", "iron man", "thor", "captain america", "dc", "batman", "superman", "justice league", "comics")
+
+    private fun styleOf(f: Fic): String {
+        val all = (f.fandoms + f.tags).joinToString(" ").lowercase()
+        return when {
+            ANIME.any { all.contains(it) } ->
+                "High-end anime key visual, like a premium Japanese light novel cover: painterly semi-realistic rendering, sharp clean lineart on the characters, faithful to the official anime character designs."
+            COMICS.any { all.contains(it) } ->
+                "Premium modern comic book cover art blended with cinematic movie-poster realism: detailed painted rendering, strong anatomy, faithful to the characters' recognizable costumes and designs."
+            else -> "Premium fantasy novel cover illustration: detailed digital painting, cinematic and realistic."
+        }
+    }
+
+    private fun moodOf(f: Fic): String {
+        val g = f.genres.joinToString(" ").lowercase()
+        return when {
+            g.contains("horror") || g.contains("tragedy") -> "dark, oppressive and tragic, deep shadows, desaturated palette with a single blood-red accent"
+            g.contains("romance") -> "warm and intense, golden-hour light, soft glow between the main characters, rich warm palette with a cool contrast"
+            g.contains("humor") || g.contains("parody") -> "bold, energetic and playful while staying polished, vivid saturated colors"
+            g.contains("adventure") || g.contains("action") -> "epic and dynamic, sense of scale and motion, dramatic sky, strong complementary colors"
+            g.contains("angst") || g.contains("hurt") -> "melancholic and tense, cold blue tones with a warm light in the distance"
+            else -> "dramatic and intriguing, cinematic contrast between deep shadows and luminous accents"
+        }
+    }
+
     fun build(f: Fic): String {
-        val fandom = f.fandoms.joinToString(" and ").ifBlank { "an original world" }
-        val chars = f.characters.take(4).joinToString(", ")
-        val mood = f.genres.take(3).joinToString(", ").lowercase()
-        val summary = f.summary.replace(Regex("\\s+"), " ").trim().take(400)
+        val fandom = f.fandoms.joinToString(" × ").ifBlank { "an original world" }
+        val chars = f.characters.take(4)
+        val main = chars.firstOrNull()
+        val others = chars.drop(1)
+        val summary = f.summary.replace(Regex("\\s+"), " ").trim().take(600)
+        val crossover = f.crossover || f.fandoms.size > 1
         return buildString {
-            append("Create a vertical book cover illustration (2:3 portrait format) for a fan fiction titled \"${f.title}\"")
-            append(", set in the universe of $fandom.")
-            if (chars.isNotBlank()) append(" Main characters: $chars, drawn faithfully to their official designs.")
-            if (summary.isNotBlank()) append(" Story: $summary")
-            if (mood.isNotBlank()) append(" Mood: $mood.")
-            append(" Style: polished, cinematic anime key-visual illustration, dramatic lighting, rich detail, strong central composition.")
-            append(" Leave clean empty space in the upper third for the title. Do not write any text, letters or logos on the image.")
+            appendLine("Create a vertical book cover illustration, 2:3 portrait aspect ratio, for a $fandom fan fiction titled \"${f.title}\".")
+            appendLine()
+            appendLine("SUBJECT")
+            if (main != null) {
+                append("$main, drawn faithfully to the official design (face, hair, eyes, signature outfit and accessories). ")
+                append("Placed in the lower-center third, three-quarter view, looking straight at the viewer with an expression that matches the story: confident, intense, unforgettable. ")
+                appendLine("A clear, striking pose that tells who this character is in this story, with a subtle visual hint of their power or ability.")
+                if (others.isNotEmpty()) appendLine("Secondary characters, smaller and slightly behind or to the sides, each recognizable and on-model: ${others.joinToString(", ")}.")
+            } else {
+                appendLine("The protagonist of the story, in the lower-center third, three-quarter view, looking straight at the viewer, striking and recognizable silhouette.")
+            }
+            if (crossover) appendLine("This is a crossover: blend visual elements of both worlds (${f.fandoms.joinToString(" and ")}) in one coherent scene.")
+            appendLine()
+            if (summary.isNotBlank()) {
+                appendLine("THE STORY, TO TURN INTO SYMBOLS")
+                appendLine("Story summary: \"$summary\"")
+                appendLine("Translate the core idea of this summary into two or three strong visual symbols around the main character (an object, a power, a threat, a place), without spoiling anything and without writing any of these words.")
+                appendLine()
+            }
+            appendLine("BACKGROUND, IN LAYERS")
+            appendLine("A recognizable location from the $fandom universe behind the character, seen at dusk or at night for drama. A distant looming threat or mystery in the sky or on the horizon, barely visible, ominous. Depth from foreground to background.")
+            appendLine()
+            appendLine("STYLE")
+            appendLine(styleOf(f) + " Cinematic dramatic lighting, strong rim light on the main character, deep shadows, rich detail, depth of field. Mood: ${moodOf(f)}. Strong central composition, clear silhouette, readable as a small thumbnail.")
+            appendLine()
+            appendLine("TITLE")
+            appendLine("At the top, in the upper fifth of the image, the title \"${f.title.uppercase()}\" in an elegant, sharp, high-contrast serif typeface, white with a subtle silver edge, perfectly spelled letter by letter, centered. No other text anywhere: no author name, no subtitle, no logo, no watermark, no signature.")
+            appendLine()
+            appendLine("AVOID")
+            append("No chibi or cartoonish style, no off-model faces, no extra limbs or malformed hands, no blurry face, no characters that are not listed, no extra text, no misspelled letters. ")
+            append("If the image contains a list or numbered items, number them in order with none missing or repeated.")
         }
     }
 }
