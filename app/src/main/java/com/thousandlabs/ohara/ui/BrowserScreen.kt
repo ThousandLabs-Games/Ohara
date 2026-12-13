@@ -185,6 +185,8 @@ class Tab(val id: Long, initialUrl: String, val private: Boolean = false) {
     var search by mutableStateOf<String?>(null)
     var searchOff by mutableStateOf<String?>(null)
     var searchFull by mutableStateOf(false)
+    /** Page traduite : texte anglais d'origine des lignes sélectionnées, et ces mêmes lignes telles qu'affichées. */
+    var selOrig by mutableStateOf<Pair<String, String>?>(null)
     var lastUsed by mutableLongStateOf(System.currentTimeMillis())
     /** Informations de la page de fic (titre, auteur…) envoyées par le suivi de lecture. */
     var meta: String? = null
@@ -623,7 +625,14 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
             @JavascriptInterface fun failed() { main.post { t.readerMode = false; Toast.show("Pas de texte principal trouvé : le mode lecture ne s'applique pas à cette page.") } }
         }, "OharaReader")
         w.addJavascriptInterface(object {
-            @JavascriptInterface fun selection(text: String, para: String) { main.post { t.selection = if (text.isBlank()) null else text to para } }
+            @JavascriptInterface fun selection(text: String, para: String) { main.post { t.selOrig = null; t.selection = if (text.isBlank()) null else text to para } }
+            /** Même chose, avec le texte anglais d'origine des lignes sélectionnées quand la page est traduite. */
+            @JavascriptInterface fun selection2(text: String, para: String, orig: String, shown: String) {
+                main.post {
+                    t.selOrig = if (text.isBlank() || orig.isBlank()) null else orig to shown
+                    t.selection = if (text.isBlank()) null else text to para
+                }
+            }
         }, "OharaSel")
         PageTranslator.attach(w)
         var lastToggle = 0L

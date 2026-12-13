@@ -150,7 +150,11 @@ return true;}
 document.addEventListener('selectionchange',function(){clearTimeout(t);t=setTimeout(function(){
 var s=window.getSelection();var txt=s?s.toString().trim():'';if(!txt){OharaSel.selection('','');return;}
 try{if(expand(s))return;}catch(z){}
-var p='';try{p=around(s);}catch(x){}OharaSel.selection(txt,p||txt);},350);});
+var p='';try{p=around(s);}catch(x){}
+var o='',f='';try{var r=s.getRangeAt(0),w=document.createTreeWalker(r.commonAncestorContainer.nodeType===3?r.commonAncestorContainer.parentNode:r.commonAncestorContainer,4,null),n,c=0;
+while((n=w.nextNode())&&c<40){if(!r.intersectsNode(n))continue;c++;if(n.__orig!=null){o+=n.__orig;f+=n.nodeValue;}else{o+=n.nodeValue;f+=n.nodeValue;}}
+if(o===f)o='';}catch(x){o='';}
+OharaSel.selection2(txt,p||txt,o.replace(/\s+/g,' ').trim().slice(0,600),f.replace(/\s+/g,' ').trim());},350);});
 })();"""
 
     /** Masque tout de suite ce passage dans la page ouverte. */
