@@ -273,7 +273,95 @@ object Names {
         "Hassaikai", "Meta Liberation Army", "Paranormal Liberation Front"
     ))
 
-    val FANDOMS = listOf(ONE_PIECE, NARUTO, MHA)
+    val MARVEL = Fandom("marvel", "Marvel", listOf(
+        // Avengers et proches
+        "Tony Stark", "Anthony Stark", "Tony", "Stark", "Iron Man", "Steve Rogers", "Steve", "Rogers", "Captain America", "Cap",
+        "Bucky Barnes", "James Buchanan Barnes", "Bucky", "Natasha Romanoff", "Natasha Romanova", "Natasha", "Romanoff", "Black Widow",
+        "Clint Barton", "Clint", "Hawkeye", "Kate Bishop", "Bruce Banner", "Bruce", "Banner", "Hulk", "She-Hulk", "Jennifer Walters",
+        "Thor Odinson", "Thor", "Loki Laufeyson", "Loki", "Odin", "Frigga", "Hela", "Heimdall", "Sif", "Valkyrie", "Brunnhilde",
+        "Wanda Maximoff", "Wanda", "Scarlet Witch", "Pietro Maximoff", "Pietro", "Quicksilver", "Sam Wilson", "Falcon", "Rhodey",
+        "James Rhodes", "War Machine", "Pepper Potts", "Pepper", "Happy Hogan", "Nick Fury", "Director Fury", "Maria Hill",
+        "Phil Coulson", "Coulson", "Peggy Carter", "Sharon Carter", "Carol Danvers", "Captain Marvel", "Scott Lang", "Ant-Man",
+        "Hope van Dyne", "Wasp", "Hank Pym", "Janet van Dyne", "T'Challa", "Black Panther", "Shuri", "Okoye", "Nakia", "Killmonger",
+        "Stephen Strange", "Doctor Strange", "Dr. Strange", "Wong", "Sorcerer Supreme", "Peter Quill", "Star-Lord", "Gamora", "Nebula",
+        "Rocket", "Groot", "Drax", "Mantis", "Yondu", "Kamala Khan", "Ms. Marvel", "Shang-Chi", "Yelena Belova", "Yelena",
+        "JARVIS", "J.A.R.V.I.S.", "FRIDAY", "F.R.I.D.A.Y.", "Ultron",
+        // Spider-Man
+        "Peter Parker", "Peter", "Parker", "Spider-Man", "Spiderman", "Spider-Woman", "Spider-Gwen", "Ghost-Spider", "Gwen Stacy", "Gwen",
+        "George Stacy", "Captain Stacy", "Mary Jane Watson", "Mary Jane", "MJ", "Aunt May", "May Parker", "Uncle Ben", "Ben Parker",
+        "Harry Osborn", "Harry", "Norman Osborn", "Norman", "Osborn", "Green Goblin", "Hobgoblin", "Doc Ock", "Doctor Octopus",
+        "Otto Octavius", "Venom", "Eddie Brock", "Carnage", "Miles Morales", "Felicia Hardy", "Felicia", "Black Cat", "Kraven",
+        "Vulture", "Adrian Toomes", "Mysterio", "Quentin Beck", "Electro", "Max Dillon", "Rhino", "Sandman", "Lizard", "Curt Connors",
+        "Scorpion", "Shocker", "Chameleon", "Morbius", "Ned Leeds", "Ned", "Flash Thompson", "Betty Brant", "Liz Allan",
+        "J. Jonah Jameson", "Jonah Jameson", "Jameson", "Daily Bugle", "Midtown", "Midtown High", "Empire State University", "ESU",
+        // Rues de New York
+        "Matt Murdock", "Daredevil", "Foggy Nelson", "Karen Page", "Kingpin", "Wilson Fisk", "Fisk", "Elektra", "Jessica Jones",
+        "Luke Cage", "Danny Rand", "Iron Fist", "Frank Castle", "Punisher", "Blade", "Moon Knight", "Ghost Rider", "Deadpool", "Wade Wilson",
+        // X-Men
+        "X-Men", "Charles Xavier", "Xavier", "Professor X", "Professor Xavier", "Magneto", "Erik Lehnsherr", "Erik", "Mystique", "Raven Darkholme",
+        "Rogue", "Anna Marie", "Logan", "Wolverine", "James Howlett", "Ororo Munroe", "Ororo", "Jean Grey", "Jean", "Scott Summers", "Cyclops",
+        "Kitty Pryde", "Kitty", "Shadowcat", "Nightcrawler", "Kurt Wagner", "Colossus", "Piotr Rasputin", "Iceman", "Bobby Drake",
+        "Jubilee", "Gambit", "Remy LeBeau", "Remy", "Emma Frost", "Hank McCoy", "Sabretooth", "Victor Creed", "Juggernaut", "Cain Marko",
+        "Psylocke", "Betsy Braddock", "Havok", "Polaris", "Banshee", "Archangel", "Warren Worthington",
+        "Apocalypse", "Mister Sinister", "Mr. Sinister", "Stryker", "William Stryker", "Weapon X", "Cerebro", "Danger Room", "Blackbird",
+        "Westchester", "Xavier's School", "Xavier Institute", "Genosha", "Brotherhood of Mutants", "Sentinels", "Sentinel",
+        // Cosmos et méchants
+        "Thanos", "Red Skull", "Johann Schmidt", "Baron Zemo", "Helmut Zemo", "Zemo", "Doctor Doom", "Victor von Doom",
+        "Galactus", "Silver Surfer", "Dormammu", "Kang", "Kaecilius", "Taskmaster", "Crossbones", "Arnim Zola", "Alexander Pierce",
+        "Fantastic Four", "Reed Richards", "Sue Storm", "Johnny Storm", "Ben Grimm", "The Thing", "Human Torch", "Invisible Woman", "Mister Fantastic",
+        "Kree", "Skrull", "Skrulls", "Chitauri", "Inhumans", "Celestials", "Eternals",
+        // Lieux, objets, organisations
+        "Avengers", "S.H.I.E.L.D.", "SHIELD", "HYDRA", "Hydra", "A.I.M.", "AIM", "The Hand", "Red Room", "Damage Control", "Sokovia", "Latveria",
+        "Wakanda", "Asgard", "Asgardian", "Asgardians", "Jotunheim", "Bifrost", "Bifröst", "Midgard", "Xandar", "Knowhere",
+        "Kamar-Taj", "Sanctum Sanctorum", "Baxter Building", "Stark Industries", "Stark Tower", "Avengers Tower", "Avengers Compound",
+        "Oscorp", "Roxxon", "Hammer Industries", "Pym Technologies", "Hell's Kitchen", "Queens", "Forest Hills", "Tesseract",
+        "Mjolnir", "Mjölnir", "Stormbreaker", "Quinjet", "Quinjets", "Iron Legion", "vibranium", "adamantium", "Extremis",
+        "Darkhold", "Eye of Agamotto", "Cosmic Cube", "Arc Reactor", "arc reactor"
+    ), terms = mapOf(
+        "Infinity Stones" to "Pierres d'Infinité", "Infinity Stone" to "Pierre d'Infinité", "Infinity Gauntlet" to "Gant de l'Infini",
+        "Mind Stone" to "Pierre de l'Esprit", "Space Stone" to "Pierre de l'Espace", "Time Stone" to "Pierre du Temps",
+        "Reality Stone" to "Pierre de Réalité", "Power Stone" to "Pierre de Pouvoir", "Soul Stone" to "Pierre de l'Âme",
+        "Winter Soldier" to "Soldat de l'Hiver", "Sokovia Accords" to "accords de Sokovie", "Super Soldier Serum" to "sérum du super-soldat",
+        "super soldier serum" to "sérum du super-soldat", "super-soldier serum" to "sérum du super-soldat", "Helicarrier" to "héliporteur",
+        "Helicarriers" to "héliporteurs", "Spider-Sense" to "sens d'araignée", "spider-sense" to "sens d'araignée", "spidey-sense" to "sens d'araignée",
+        "Spidey-sense" to "sens d'araignée", "Spidey" to "Spidey", "web-shooters" to "lance-toiles", "web-shooter" to "lance-toile",
+        "web shooters" to "lance-toiles", "web shooter" to "lance-toile", "Nine Realms" to "Neuf Royaumes", "Mutant Registration Act" to "loi d'enregistrement des mutants",
+        "Superhuman Registration Act" to "loi de recensement des surhumains"
+    ))
+
+    val ONE_PUNCH_MAN = Fandom("onepunchman", "One Punch Man", listOf(
+        // Héros
+        "Saitama", "Saitama-sensei", "One Punch Man", "Caped Baldy", "Genos", "Demon Cyborg", "King", "Bang", "Silver Fang", "Silverfang",
+        "Bomb", "Tatsumaki", "Terrible Tornado", "Fubuki", "Hellish Blizzard", "Blizzard Group", "Fubuki Group", "Mumen Rider", "Mumen",
+        "Metal Bat", "Atomic Samurai", "Child Emperor", "Metal Knight", "Bofoi", "Dr. Bofoi", "Zombieman", "Drive Knight", "Pig God",
+        "Superalloy Darkshine", "Darkshine", "Watchdog Man", "Flashy Flash", "Tanktop Master", "Tanktop Tiger", "Tanktop Black Hole",
+        "Amai Mask", "Sweet Mask", "Blast", "Puri-Puri Prisoner", "Iaian", "Okamaitachi", "Bushidrill", "Snek", "Stinger", "Lightning Max",
+        "Golden Ball", "Spring Mustachio", "Death Gatling", "Smile Man", "Charanko", "Suiryu", "Mountain Ape",
+        "Mumen-san", "Sitch", "Sekingar",
+        // Monstres et méchants
+        "Garou", "Hero Hunter", "Boros", "Lord Boros", "Melzargard", "Geryuganshoop", "Groribas", "Psykos", "Orochi", "Gyoro Gyoro",
+        "Elder Centipede", "Homeless Emperor", "Evil Natural Water", "Gouketsu", "Bug God", "Do-S", "Phoenix Man", "Black Sperm", "Nyan",
+        "Fuhrer Ugly", "Dr. Genus", "Doctor Genus", "Carnage Kabuto", "Beast King", "Armored Gorilla", "Deep Sea King",
+        "Vaccine Man", "Mosquito Girl", "Subterraneans", "Sky King", "Speed-o'-Sound Sonic", "Speed-o’-Sound Sonic", "Sonic", "Hammerhead",
+        "Overgrown Rover", "Golden Sperm", "Empty Void", "Darkness Blade",
+        // Lieux et organisations
+        "Neo Heroes", "House of Evolution", "Paradisers", "Dark Matter Thieves",
+        "Z-City", "City Z", "A-City", "City A", "J-City", "City J", "Q-City", "B-City", "Hero Hunter"
+    ), terms = mapOf(
+        "Hero Association" to "Association des Héros", "Monster Association" to "Association des Monstres",
+        "S-Class" to "Classe S", "S-class" to "classe S", "A-Class" to "Classe A", "A-class" to "classe A", "B-Class" to "Classe B",
+        "B-class" to "classe B", "C-Class" to "Classe C", "C-class" to "classe C",
+        "Disaster Level" to "niveau de catastrophe", "disaster level" to "niveau de catastrophe", "Threat Level" to "niveau de menace",
+        "threat level" to "niveau de menace", "Dragon-level" to "niveau Dragon", "Demon-level" to "niveau Démon", "Tiger-level" to "niveau Tigre",
+        "Wolf-level" to "niveau Loup", "God-level" to "niveau Dieu", "Dragon level" to "niveau Dragon", "Demon level" to "niveau Démon",
+        "Tiger level" to "niveau Tigre", "Wolf level" to "niveau Loup", "God level" to "niveau Dieu",
+        "Serious Punch" to "Coup de poing sérieux", "Serious Series" to "Série Sérieuse", "Consecutive Normal Punches" to "Coups de poing normaux consécutifs",
+        "Normal Punch" to "Coup de poing normal", "Killer Move" to "Technique ultime", "Monster Cells" to "cellules de monstre", "Monster Cell" to "cellule de monstre"
+    ), patterns = listOf(
+        "[A-Z]-City", "City [A-Z](?![A-Za-z])"
+    ))
+
+    val FANDOMS = listOf(ONE_PIECE, NARUTO, MHA, MARVEL, ONE_PUNCH_MAN)
 
     // ---------- Vos noms ----------
 

@@ -262,13 +262,13 @@ private fun AppearanceSection() {
     Text("L'icône suit le moment de la journée : matin, l'arbre-bibliothèque sur son île ; après-midi, la stèle gravée ; soir, l'intérieur de la bibliothèque ; nuit, l'île sous la lune. Vous pouvez aussi en garder une seule.",
         Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(12.dp))
-    FilterChip(selected = IconSwitcher.fixed < 0, onClick = { IconSwitcher.fixed = -1; Toast.show("L'icône suivra l'heure : elle change à la fermeture d'Ohara, ou tout de suite avec « Appliquer maintenant ».") },
+    FilterChip(selected = IconSwitcher.fixed < 0, onClick = { IconSwitcher.fixed = -1; Toast.show("L'icône suivra l'heure : elle change toute seule à chaque tranche horaire.") },
         label = { Text("Automatique selon l'heure") }, modifier = Modifier.padding(horizontal = 16.dp))
     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         ICONS.forEach { (bg, fg, slot) ->
             val sel = IconSwitcher.fixed == slot.ordinal
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
-                IconSwitcher.fixed = slot.ordinal; Toast.show("Icône « ${slot.label} » choisie : touchez « Appliquer maintenant » ou fermez Ohara.")
+                IconSwitcher.fixed = slot.ordinal; Toast.show("Icône « ${slot.label} » choisie : elle s'affichera à la prochaine extinction de l'écran, ou tout de suite avec « Appliquer maintenant ».")
             }) {
                 Box(Modifier.then(if (sel) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier).padding(3.dp)) { AppIcon(bg, fg) }
                 Text(slot.label, style = MaterialTheme.typography.labelMedium)
@@ -282,8 +282,34 @@ private fun AppearanceSection() {
         Text("Appliquer maintenant (ferme Ohara)")
     }
     Spacer(Modifier.height(8.dp))
-    Text("Pour ne jamais interrompre votre lecture, l'icône change quand Ohara est fermée : bouton retour depuis le premier écran, appli balayée des applis récentes (le changement suit alors en une minute environ) ou bouton ci-dessus. Appli fermée, elle change à l'heure de chaque tranche, à quelques minutes près selon le téléphone. Le lanceur peut mettre quelques secondes à l'afficher.", Modifier.padding(horizontal = 16.dp),
+    Text("L'icône change toute seule à l'heure de chaque tranche, même quand vous n'ouvrez pas Ohara. Si Ohara est restée ouverte en arrière-plan, le changement se fait à la prochaine extinction de l'écran (ou après 10 minutes sans y revenir), jamais pendant votre lecture ni pendant un téléchargement : vos onglets et votre position de lecture sont retrouvés à la réouverture. Le lanceur peut mettre quelques secondes à afficher la nouvelle icône.", Modifier.padding(horizontal = 16.dp),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    IconReliability(context)
+}
+
+/**
+ * Sur les téléphones Tecno, Infinix et itel, le gestionnaire de batterie (Phone Master) bloque
+ * les réveils des applis : sans autorisation, l'icône ne change qu'en ouvrant l'appli.
+ */
+@Composable
+private fun IconReliability(context: android.content.Context) {
+    val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+    var free by remember { mutableStateOf(runCatching { pm.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(true)) }
+    SectionTitle("Changement fiable de l'icône")
+    Text(if (free) "Ohara peut se réveiller en arrière-plan : l'icône changera à l'heure." else "Le téléphone limite Ohara en arrière-plan : l'icône risque de ne changer qu'à l'ouverture de l'appli. Autorisez Ohara ci-dessous.",
+        Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(8.dp))
+    if (!free) OutlinedButton(onClick = {
+        runCatching {
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + context.packageName)))
+        }.onFailure { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+        free = true
+    }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Autoriser en arrière-plan") }
+    OutlinedButton(onClick = {
+        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + context.packageName))) }
+    }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Ouvrir les réglages d'Ohara") }
+    Text("Sur un téléphone Tecno : dans les réglages d'Ohara, activez aussi « Démarrage automatique » (ou dans Phone Master › Gestion du démarrage automatique) et réglez la batterie sur « Pas de restriction ». Évitez de « nettoyer » Ohara avec Phone Master : cela annule ses réveils jusqu'à la prochaine ouverture.",
+        Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -655,6 +681,8 @@ private fun NamesSection() {
         SwitchRow("Termes officiels en français", "« Devil Fruit » → « Fruit du démon », « Whitebeard » → « Barbe Blanche », « Hidden Leaf » → « Konoha »…", Names.termsEnabled) {
             Names.termsEnabled = it; BrowserHolder.retranslateOpenTab()
         }
+        Text("Chaque univers s'active ou se désactive séparément : coupez ceux que vous ne lisez pas, pour que leurs noms ne débordent jamais sur une autre fic.",
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Names.FANDOMS.forEach { f ->
             SwitchRow(f.label, "${Fmt.number(f.names.distinct().size.toLong())} noms, ${Fmt.number(f.terms.size.toLong())} termes en français · touchez « Voir » pour la liste", f.enabled) { f.enabled = it; BrowserHolder.retranslateOpenTab() }
             TextButton(onClick = { showList = f.key }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Voir la liste ${f.label}") }
@@ -693,7 +721,11 @@ private fun NamesSection() {
                     }
                     if (f.patterns.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        Text("Reconnus aussi par leur forme : " + if (f.key == "onepiece") "« … no Mi », « Gomu Gomu no … », « Santoryu: … »." else "« … no Jutsu ».",
+                        Text("Reconnus aussi par leur forme : " + when (f.key) {
+                                "onepiece" -> "« … no Mi », « Gomu Gomu no … », « Santoryu: … »."
+                                "onepunchman" -> "« Z-City », « City Z » et les autres villes à lettre."
+                                else -> "« … no Jutsu »."
+                            },
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

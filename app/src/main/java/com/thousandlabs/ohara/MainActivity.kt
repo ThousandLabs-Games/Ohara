@@ -112,6 +112,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         com.thousandlabs.ohara.ui.ReadTracker.foreground = true
+        IconSwitcher.backgroundSince = 0L
         Locker.onStart()
         // si l'appli est verrouillée, l'envoi attend l'empreinte (voir Locker.unlock)
         if (Locker.locked) com.thousandlabs.ohara.ui.ClaudePrep.markVisible() else com.thousandlabs.ohara.ui.ClaudePrep.onVisible(this)
@@ -120,6 +121,7 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         com.thousandlabs.ohara.ui.ReadTracker.foreground = false
+        if (!isChangingConfigurations) IconSwitcher.backgroundSince = System.currentTimeMillis()
         com.thousandlabs.ohara.ui.ReadTracker.flushSeconds()
         com.thousandlabs.ohara.ui.ScrollMemory.flush()
         com.thousandlabs.ohara.data.ReadingLog.flush()
