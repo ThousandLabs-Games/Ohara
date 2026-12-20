@@ -49,7 +49,8 @@ try{document.documentElement.style.overflowAnchor='none';if(document.body)docume
 var LANG=((document.documentElement&&document.documentElement.lang)||'').toLowerCase();
 var units=[];
 var INL={A:1,ABBR:1,B:1,BDI:1,BDO:1,CITE:1,DFN:1,EM:1,FONT:1,I:1,KBD:1,MARK:1,Q:1,S:1,SAMP:1,SMALL:1,SPAN:1,STRIKE:1,STRONG:1,SUB:1,SUP:1,TIME:1,U:1,VAR:1,LABEL:1,INS:1,DEL:1,NOBR:1,WBR:1};
-var SKIP='script,style,noscript,textarea,code,pre,select,option,button,input';
+/* .ohr-n et .ohr-nav : barres Précédent / Suivant d'Ohara, déjà en français et jamais traduites */
+var SKIP='script,style,noscript,textarea,code,pre,select,option,button,input,.ohr-n,.ohr-nav';
 var OP={i:'⟦',b:'⟪'},CL={i:'⟧',b:'⟫'};
 function blockOf(n){var p=n.parentElement;while(p&&INL[p.tagName]&&p.parentElement)p=p.parentElement;return p;}
 function inSkip(n){var p=n.parentElement;return !p||!!p.closest(SKIP);}
@@ -60,6 +61,8 @@ function marked(ns){var s='',cur='';ns.forEach(function(x){var f=x.__f||'';if(f!
 function unitsOf(b){var res=[],cur=[];var w=document.createTreeWalker(b,5,null);var n;
 while((n=w.nextNode())){if(n.nodeType===1){if(n.tagName==='BR'||!INL[n.tagName]){if(cur.length)res.push(cur);cur=[];}continue;}
 if(blockOf(n)!==b)continue;
+/* deux liens qui se suivent (« Previous » puis « Next ») : deux morceaux séparés, sinon la traduction les fusionne dans le premier */
+if(n.nodeValue&&n.nodeValue.trim()){var la=n.parentElement&&n.parentElement.closest('a');if(cur.length&&la&&cur.__a&&la!==cur.__a){res.push(cur);cur=[];}if(la)cur.__a=la;}
 /* un blanc entre deux morceaux d'une même phrase (« il dit <i>non</i> <b>fort</b> ») fait partie de la phrase */
 if(ok(n)||(cur.length&&!n.__oh&&n.nodeValue&&!n.nodeValue.trim()&&!inSkip(n)))cur.push(n);}
 if(cur.length)res.push(cur);return res;}
@@ -85,6 +88,8 @@ var a=ns[0].__orig!=null?ns[0].__orig:ns[0].nodeValue,z=ns[ns.length-1].__orig!=
 var lead=a.match(/^\s*/)[0],trail=z.match(/\s*$/)[0];
 var segs=[],f='';t.split(/([⟦⟧⟪⟫])/).forEach(function(p){if(p==='⟦')f='i';else if(p==='⟪')f='b';else if(p==='⟧'||p==='⟫')f='';else if(p)segs.push({f:f,t:p});});
 var out=assign(u,segs);
+/* morceaux répartis sur plusieurs liens (barre de navigation d'un site) : tout mettre dans un seul lien les casserait, on garde l'original */
+{var ln=[];ns.forEach(function(x){var a=x.parentElement&&x.parentElement.closest('a');if(a&&ln.indexOf(a)<0)ln.push(a);});if(ln.length>1){u.done=1;return;}}
 if(!out){out=ns.map(function(){return '';});var tg=0;for(var k=0;k<ns.length;k++){if(ns[k].parentElement===u.b){tg=k;break;}}out[tg]=segs.map(function(s){return s.t;}).join('');}
 var fi=-1,la=-1;out.forEach(function(x,k){if(x){if(fi<0)fi=k;la=k;}});
 if(fi>=0){out[fi]=lead+out[fi];out[la]=out[la]+trail;}

@@ -409,7 +409,7 @@ object BrowserHolder {
         val prev = (idx - 1 downTo 0).firstOrNull { Library.hasChapter(ficId, it) }
         val next = (idx + 1 until total + 1).firstOrNull { Library.hasChapter(ficId, it) }
         fun link(i: Int?, label: String) = if (i == null) "<span class=\"off\">$label</span>" else "<a href=\"https://$OFFLINE_HOST/$ficId/$i\">$label</a>"
-        val nav = "<nav>${link(prev, "« Précédent")}<span>${idx + 1} / $total</span>${link(next, "Suivant »")}</nav>"
+        val nav = "<nav class=\"ohr-nav\">${link(prev, "« Précédent")}<span>${idx + 1} / $total</span>${link(next, "Suivant »")}</nav>"
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
             "<title>${esc(f.title)} — ${esc(title)}</title><style>" +
             "body{font-family:Roboto,'Noto Sans',sans-serif;font-size:17px;line-height:1.55;color:#222;background:#fff;margin:0;padding:12px 14px 60px;}" +

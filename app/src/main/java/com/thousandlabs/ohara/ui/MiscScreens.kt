@@ -178,6 +178,10 @@ fun GuideScreen() {
 // ---------- Nouveautés de l'appli ----------
 
 private val VERSIONS = listOf(
+    "Boutons Précédent et Suivant avec la traduction — 20 décembre 2026" to listOf(
+        "Correction : avec la traduction activée, les boutons « Précédent » et « Suivant » des chapitres gardés et du mode lecture se collaient en bas à gauche et menaient tous les deux au chapitre précédent. Ils restent maintenant chacun de leur côté et mènent au bon chapitre.",
+        "Sur les sites, deux liens côte à côte (« Previous » et « Next », menus, barres de navigation) sont désormais traduits chacun de leur côté au lieu d'être fusionnés dans le premier."
+    ),
     "Icône automatique et noms Marvel et One Punch Man — 14 décembre 2026" to listOf(
         "L'icône change enfin toute seule à chaque tranche horaire : un réveil Android à l'heure pile (même en mode économie), reprogrammé après un redémarrage, une mise à jour ou un changement d'heure. Plus besoin de la changer à la main.",
         "Ohara laissée ouverte en arrière-plan : la nouvelle icône s'affiche à la prochaine extinction de l'écran, ou après 10 minutes sans y revenir. Jamais pendant la lecture ni pendant un téléchargement ; onglets et position de lecture retrouvés à la réouverture.",
