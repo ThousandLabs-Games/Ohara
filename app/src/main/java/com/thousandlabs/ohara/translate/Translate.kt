@@ -324,30 +324,47 @@ object Translate {
         // texte déjà en français : gardé tel quel
         val keep = list.map { alreadyFrench(Marks.strip(it)) }
         val split = list.mapIndexed { i, p -> if (keep[i]) emptyList() else pieces(p, max) }
-        val tr = translatePieces(split.flatten().map { it.text })
+        val parts = split.map { ps -> Marks.parts(ps.map { it.text }) }
+        val tr = translatePieces(parts.flatten().map { it.send })
         var k = 0
-        return split.mapIndexed { n, ps ->
-            if (keep[n]) return@mapIndexed Out(list[n], false)
-            val out = StringBuilder()
-            var fb = false
-            for (pc in ps) {
+        val fb = BooleanArray(list.size)
+        val works = split.mapIndexed { n, ps ->
+            ps.mapIndexed { j, pc ->
                 val o = tr[k++]
-                if (o.fallback) fb = true
+                if (o.fallback) fb[n] = true
                 var r = o.text.trim()
                 if (pc.shout) r = r.uppercase(java.util.Locale.FRENCH)
                 // Le traducteur met parfois une minuscule en tête (terme remplacé, phrase commençant par un nom…).
                 val a = pc.text.firstOrNull { it.isLetter() }; val i = r.indexOfFirst { it.isLetter() }
                 if (a != null && a.isUpperCase() && i >= 0 && r[i].isLowerCase()) r = r.substring(0, i) + r[i].uppercaseChar() + r.substring(i + 1)
-                if (out.isNotEmpty()) out.append(' ')
-                out.append(r)
+                Marks.Work(parts[n][j], r)
             }
-            Out(Marks.fix(list[n], Typo.french(out.toString())), fb)
+        }
+        findLostMarks(works.flatten())
+        return works.mapIndexed { n, ws ->
+            if (keep[n]) Out(if (Marks.has(list[n])) Marks.parts(listOf(list[n])).joinToString(" ") { p -> Marks.Work(p, p.text).render() } else list[n], false)
+            else Out(Typo.french(ws.joinToString(" ") { it.render() }), fb[n])
         }
     }
 
     /**
+     * Passages en italique ou en gras dont les repères n'ont pas survécu : ils sont traduits à part, en une seule demande,
+     * puis cherchés dans la phrase française. Sans réponse, le texte reste juste, seule leur mise en forme manque.
+     */
+    private suspend fun findLostMarks(works: List<Marks.Work>) {
+        val lost = works.flatMap { w -> w.missing.map { w to it } }
+        if (lost.isEmpty()) return
+        val frags = lost.map { (w, i) -> w.part.fragment(i) }
+        val ask = frags.filter { it.length <= 600 }.distinct()
+        val alone = try {
+            ask.zip(translatePieces(ask).map { it.text }).toMap()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyMap() }
+        lost.forEachIndexed { n, (w, i) -> w.search(i, alone[frags[n]]) }
+    }
+
+    /**
      * Traduit des textes courts (des paragraphes) ; ceux déjà vus sont rendus aussitôt.
-     * Le texte peut porter des repères d'italique et de gras ([Marks]) ; ils reviennent s'ils ont survécu à la traduction.
+     * Le texte peut porter des repères d'italique et de gras ([Marks]) ; ils reviennent numérotés, dans l'ordre du français.
      * Les traductions de secours (téléphone) ne sont pas gardées : elles seront refaites dès que le service en ligne répond.
      */
     suspend fun textsEx(list: List<String>): List<Out> {

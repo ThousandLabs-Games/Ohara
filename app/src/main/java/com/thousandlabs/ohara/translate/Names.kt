@@ -26,7 +26,7 @@ object Names {
     }
 
     /** Version du traitement : la changer refait les traductions gardées. */
-    private const val VERSION = "t3"
+    private const val VERSION = "t4"
 
     /** Termes officiels en français (Fruit du démon, Grand Corsaire, Barbe Blanche…). */
     var termsEnabled: Boolean

@@ -29,7 +29,8 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 | Traduction en ligne | `translate/Online.kt` |
 | Noms à ne pas traduire, termes officiels | `translate/Names.kt` |
 | Argot et mèmes | `translate/Slang.kt` |
-| Italique et gras, typographie française | `translate/Marks.kt`, `translate/Typo.kt` |
+| Italique, gras, souligné, barré : repères et passages perdus | `translate/Marks.kt` ; dans la page : `ui/BrowserExtras.kt` › `fmtOf`, `marked`, `assign`, `rebuild` |
+| Typographie française | `translate/Typo.kt` |
 | Bloqueur de publicités, anti-pistage | `privacy/AdBlocker.kt`, `privacy/Privacy.kt` |
 | Sites pris en charge | `sources/` : `FanFictionNet.kt`, `SpaceBattles.kt`, `WebNovel.kt`, `GenericSource.kt` (sites ajoutés), `LocalSource.kt` (fics importées) |
 | Accès aux pages, vérifications anti-robot | `net/Fetcher.kt` (point d'entrée), `net/Http.kt`, `net/WebFetcher.kt`, `net/ApiBrowser.kt` (WebNovel) |
@@ -72,7 +73,7 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 - **Navigateur invisible** : il doit être attaché à une fenêtre, sinon rien ne s'affiche (`net/HiddenHost.kt`).
 - **FanFiction.net** : un chapitre entier peut être un seul bloc. Masquer la phrase touchée, jamais le bloc ; `PageMask.kt` garde une limite d'un tiers du texte.
 - **Annonce du prochain chapitre** : masquée seulement en fin de chapitre (`Masking.kt`).
-- **Traductions gardées** : après un changement du traitement des noms, changer `VERSION` dans `translate/Names.kt`, sinon les anciens textes restent affichés.
+- **Traductions gardées** : après un changement du traitement des noms ou de la mise en forme, changer `VERSION` dans `translate/Names.kt`, sinon les anciens textes restent affichés.
 - **Icône** : elle ne change que si l'appli est fermée, sinon Android ferme la tâche en cours (`MainActivity.kt`, `IconSwitcher.kt`).
 - **Fichiers de données** : toujours écrire avec `data/SafeFile.kt`.
 - **Version publiée** : le code est réduit à la compilation (`isMinifyEnabled`). Une classe appelée par son nom ou par réflexion demande une règle dans `app/proguard-rules.pro`.
