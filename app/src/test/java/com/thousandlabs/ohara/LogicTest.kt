@@ -57,6 +57,23 @@ class LogicTest {
         assertEquals(listOf(0, 1, 2), Literary.groups(listOf("a".repeat(2400), "b".repeat(2400), "c")).flatten())
     }
 
+    @Test fun fidelite() {
+        val n = listOf("Sasuke", "Law")
+        fun ok(a: String, b: String) = com.thousandlabs.ohara.translate.Fidelity.check(a, b, n)
+        assertEquals("« Tu es en retard », dit Sasuke.", ok("\"You're late,\" Sasuke said.", "« Tu es en retard », dit Sasuke."))
+        assertEquals(null, ok("\"You're late,\" Sasuke said.", "— Tu es en retard, dit Sasuke."))       // tirets de dialogue
+        assertEquals("Il partit.", ok("He left.", "— Il partit."))                                          // tiret en tête réparé
+        assertEquals(null, ok("\"You're late,\" Sasuke said.", "« Tu es en retard », dit-il."))            // nom perdu
+        assertEquals(null, ok("He counted 12 guards.", "Il compta 13 gardes."))
+        assertEquals("Il en compta 1 200.", ok("He counted 1,200.", "Il en compta 1 200."))
+        assertEquals(null, ok("He left.", "Il partit (à regret)."))
+        assertEquals(null, ok("It was ⟦not⟧ fine.", "Ça n'allait pas du tout."))
+        assertEquals("Ça n'allait ⟦pas⟧.", ok("It was ⟦not⟧ fine.", "Ça n'allait ⟦pas⟧."))
+        assertEquals("OÙ EST-IL ?!", ok("WHERE IS HE?!", "Où est-il ?!"))
+        assertEquals(null, ok("The lawful man walked home slowly under the rain and thought about dinner for a while.", "Il rentra."))
+        assertEquals("Peut-être viendra-t-il.", ok("Maybe he will come.", "Peut-être viendra-t-il."))
+    }
+
     @Test fun texteCompact() = assertEquals("A b\n***\nC", TextCache.compact("A   b\n\n~~~~~\n\n* * *\n\nC\n"))
 
     @Test fun couverture() {

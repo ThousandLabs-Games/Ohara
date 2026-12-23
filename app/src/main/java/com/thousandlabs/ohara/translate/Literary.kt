@@ -38,7 +38,7 @@ object Literary {
     /** Consigne personnelle ajoutée à la traduction (« tutoiement entre tous les ninjas », « garde les insultes crues »…). */
     var wishes: String get() = Prefs.getString("tr_lit_wishes", ""); set(v) = Prefs.putString("tr_lit_wishes", v)
 
-    fun signature(): String = "|lit1" + (if (careful) "s" else "") + wishes.trim().let { if (it.isEmpty()) "" else "." + it.hashCode().toString(36) }
+    fun signature(): String = "|lit2" + (if (careful) "s" else "") + wishes.trim().let { if (it.isEmpty()) "" else "." + it.hashCode().toString(36) }
 
     @Volatile private var pausedUntil = 0L
     @Volatile private var limits = 0
@@ -133,7 +133,9 @@ object Literary {
         append("- Dialogues naturels. Choisis « tu » ou « vous » d'après la relation entre les personnages et garde ce choix d'un paragraphe à l'autre.\n")
         append("- Récit au passé simple et à l'imparfait quand l'anglais est au passé ; au présent quand il est au présent. Accorde le genre des personnages d'après le contexte.\n")
         append("- Évite les calques : trop d'adverbes en -ment, participes présents en chaîne, « il pouvait sentir », possessifs devant les parties du corps.\n")
-        append("- N'ajoute rien, ne retire rien, n'adoucis rien, n'explique rien.\n")
+        append("- N'ajoute rien, ne retire rien, n'adoucis rien, n'explique rien. Aucune note, aucune parenthèse de ton cru. Dans le doute, reste au plus près du texte.\n")
+        append("- Mise en page intouchable : un paragraphe reste un paragraphe. Garde les guillemets là où l'original en met, au même nombre ; ne les remplace jamais par des tirets de dialogue. N'ajoute ni tiret, ni étoile, ni puce, ni retour à la ligne, ni symbole. Ce qui est EN CAPITALES reste en capitales.\n")
+        append("- Noms propres et nombres : exactement ceux de l'original, écrits de la même façon (un nombre en lettres reste en lettres).\n")
         append("- Garde les repères ⟦ ⟧ et ⟪ ⟫ exactement autour des mots français qui correspondent, même nombre et même ordre d'ouverture que dans l'original.\n")
         if (Slang.keepOriginal) append("- Laisse l'argot d'internet et les mèmes en anglais dans la phrase française.\n")
         else append("- Argot d'internet et mèmes : trouve ce que dirait un jeune francophone.\n")

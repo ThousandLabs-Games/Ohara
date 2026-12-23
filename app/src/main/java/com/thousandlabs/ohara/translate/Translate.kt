@@ -401,6 +401,9 @@ object Translate {
 
     // ---------- Traduction littéraire ----------
 
+    /** Gardé à la place d'une traduction littéraire refusée. */
+    private const val REFUSED = "\u0001"
+
     /**
      * Version littéraire (Gemini) de ces paragraphes, quand elle est active ; null là où elle n'est pas disponible.
      * [cachedOnly] : seulement ce qui est déjà gardé sur le téléphone, sans rien demander.
@@ -410,15 +413,21 @@ object Translate {
         if (!Literary.active) return list.map { null }
         val sig = signature() + Literary.signature()
         val out = withContext(Dispatchers.IO) { list.map { DiskMemo.get(sig + "\u0000" + it) } }.toMutableList()
+        // paragraphe déjà refusé par les contrôles : la traduction ordinaire reste, sans redemander
+        val refused = list.indices.filter { out[it] == REFUSED }.toSet()
+        refused.forEach { out[it] = null }
         if (cachedOnly) return out
-        val miss = list.indices.filter { out[it] == null && !alreadyFrench(Marks.strip(list[it])) }
+        val miss = list.indices.filter { out[it] == null && it !in refused && !alreadyFrench(Marks.strip(list[it])) }
         if (miss.isEmpty() || !Literary.available) return out
         val parts = miss.map { Marks.parts(listOf(list[it])).first() }
         val r = Literary.translate(parts.map { it.send }, before)
+        val names = Names.strict().filter { n -> miss.any { list[it].contains(n) } }
         withContext(Dispatchers.IO) {
             miss.forEachIndexed { k, i ->
-                val t = r.getOrNull(k)?.trim().orEmpty()
-                if (!good(parts[k].send, t)) return@forEachIndexed
+                val raw = r.getOrNull(k)?.trim().orEmpty()
+                if (raw.isEmpty()) return@forEachIndexed          // pas de réponse : redemandé plus tard
+                val t = if (good(parts[k].send, raw)) Fidelity.check(parts[k].send, raw, names) else null
+                if (t == null) { DiskMemo.put(sig + "\u0000" + list[i], REFUSED); return@forEachIndexed }
                 val fr = Typo.french(Marks.Work(parts[k], t).render())
                 out[i] = fr
                 DiskMemo.put(sig + "\u0000" + list[i], fr)

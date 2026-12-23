@@ -409,6 +409,13 @@ object Names {
         return all.toList()
     }
 
+    /** Noms propres qui doivent rester tels quels dans une traduction, sans ceux qui ont un équivalent français officiel. */
+    fun strict(): List<String> {
+        if (!enabled) return emptyList()
+        val terms = activeTerms().keys
+        return (FANDOMS.filter { it.enabled }.flatMap { it.names } + userNames).distinct().filter { it.length > 2 && it.first().isUpperCase() && it !in terms }
+    }
+
     /** Termes remplacés par leur équivalent français (vide si l'option est coupée). */
     fun activeTerms(): Map<String, String> {
         val m = LinkedHashMap<String, String>()

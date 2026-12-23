@@ -30,6 +30,7 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 | Noms à ne pas traduire, termes officiels | `translate/Names.kt` |
 | Argot et mèmes | `translate/Slang.kt` |
 | Traduction littéraire (Gemini) : clé, modèle, consignes, limites | `translate/Literary.kt` ; mémoire : `translate/Translate.kt` › `literary` ; dans la page : `PageTranslator` › `polish`, `soft` |
+| Contrôles de la traduction littéraire (noms, nombres, longueur, mise en page) | `translate/Fidelity.kt` |
 | Traduction à l'avance | `translate/Ahead.kt` (découpage identique à `PageTranslator.JS`) |
 | Italique, gras, souligné, barré : repères et passages perdus | `translate/Marks.kt` ; dans la page : `ui/BrowserExtras.kt` › `fmtOf`, `marked`, `assign`, `rebuild` |
 | Typographie française | `translate/Typo.kt` |

@@ -813,7 +813,7 @@ private fun LiteraryBlock() {
         }
     }
     if (result.isNotBlank()) Text(result, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
-    Text("Avec une clé gratuite, Google peut utiliser les textes envoyés pour améliorer ses produits. La clé reste sur ce téléphone et n'entre jamais dans une sauvegarde. Un passage refusé ou la limite atteinte : la traduction ordinaire reste.",
+    Text("Avec une clé gratuite, Google peut utiliser les textes envoyés pour améliorer ses produits. La clé reste sur ce téléphone et n'entre jamais dans une sauvegarde. Chaque paragraphe est contrôlé avant d'être affiché : s'il manque un nom, si un nombre change, si la longueur s'écarte de l'original ou si la mise en page bouge (tirets, guillemets, italique), la traduction ordinaire reste. Même chose quand la limite est atteinte.",
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
