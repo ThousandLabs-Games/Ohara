@@ -30,6 +30,7 @@ class OharaApp : Application() {
         Http.init(this)
         WebFetcher.init(this)
         com.thousandlabs.ohara.net.ApiBrowser.init(this)
+        com.thousandlabs.ohara.export.TextCache.init(cacheDir)
         Downloads.init(this)
         Notify.init(this)
         AdBlocker.init(this)

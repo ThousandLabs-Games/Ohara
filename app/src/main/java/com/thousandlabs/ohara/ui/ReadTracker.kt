@@ -25,10 +25,14 @@ import java.io.File
  * Pour les fics déjà dans la bibliothèque : la position est mise à jour et le chapitre lu est gardé sur le téléphone.
  */
 object ReadTracker {
-    /** Dernier chapitre d'une fic terminée lu presque en entier, alors qu'elle n'est pas encore dans « Déjà lues ». */
+    /** Dernier chapitre d'une fic terminée lu presque en entier, alors qu'elle n'est pas encore dans « Terminées ». */
     private fun finishedNow(f: com.thousandlabs.ohara.data.Fic, idx: Int?, fraction: Float): Boolean =
         idx != null && fraction >= 0.9f && f.status == com.thousandlabs.ohara.data.FicStatus.COMPLETE &&
             f.totalChapters > 0 && idx >= f.totalChapters - 1 && Shelves.DONE !in f.shelves && Shelves.ABANDONED !in f.shelves
+
+    /** Fic rangée à la main dans « À lire » ou « Abandonnées », mais dont un nouveau chapitre est en train d'être lu. */
+    private fun unpin(f: Fic, idx: Int?, fraction: Float): Boolean =
+        (f.pin == Shelves.TO_READ || f.pin == Shelves.ABANDONED) && fraction > 0.3f && idx != null && idx > f.maxChapterRead
 
     /** Mots lus avant qu'une fic entre dans la bibliothèque. */
     var threshold: Int get() = Prefs.getInt("lib_threshold", 10_000); set(v) = Prefs.putInt("lib_threshold", v)
@@ -252,7 +256,7 @@ setTimeout(tick,1200);setInterval(tick,5000);
             val changed = lib.resumeUrl != url || (idx != null && idx != lib.progressChapter) ||
                 (idx != null && fraction >= 0.9f && idx > lib.maxChapterRead) ||
                 (idx != null && idx >= lib.totalChapters - 1 && lib.newChapters != 0) ||
-                (Shelves.TO_READ in lib.shelves && fraction > 0.3f) || finishedNow(lib, idx, fraction)
+                unpin(lib, idx, fraction) || finishedNow(lib, idx, fraction)
             if (!changed && now - (lastSaveAt[id] ?: 0L) < 60_000) return
             lastSaveAt[id] = now
             Library.update(id) { f ->
@@ -261,15 +265,11 @@ setTimeout(tick,1200);setInterval(tick,5000);
                     progressChapter = idx ?: f.progressChapter,
                     maxChapterRead = if (idx != null && fraction >= 0.9f) maxOf(f.maxChapterRead, idx) else f.maxChapterRead,
                     newChapters = if (idx != null && idx >= f.totalChapters - 1) 0 else f.newChapters,
-                    shelves = when {
-                        // fic terminée lue jusqu'au bout : rangée d'elle-même dans « Déjà lues »
-                        finishedNow(f, idx, fraction) -> f.shelves - Shelves.TO_READ - Shelves.READING + Shelves.DONE
-                        Shelves.TO_READ in f.shelves && fraction > 0.3f -> f.shelves - Shelves.TO_READ + Shelves.READING
-                        else -> f.shelves
-                    }
+                    // une fic mise de côté à la main puis reprise suit de nouveau le rangement automatique
+                    pin = if (unpin(f, idx, fraction)) "" else f.pin
                 )
             }
-            if (finishedNow(lib, idx, fraction)) com.thousandlabs.ohara.ui.Toast.show("Fic terminée et lue jusqu'au bout : rangée dans « Déjà lues ».")
+            if (finishedNow(lib, idx, fraction)) com.thousandlabs.ohara.ui.Toast.show("Fic terminée et lue jusqu'au bout : rangée dans « Terminées ».")
             return
         }
         // fic pas encore dans la bibliothèque : on additionne les chapitres lus

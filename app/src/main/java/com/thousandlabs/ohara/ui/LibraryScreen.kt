@@ -85,6 +85,9 @@ import androidx.compose.ui.unit.dp
 import com.thousandlabs.ohara.data.Library
 import com.thousandlabs.ohara.data.Prefs
 import com.thousandlabs.ohara.data.Shelves
+import com.thousandlabs.ohara.data.Shelving
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import com.thousandlabs.ohara.data.Site
 import com.thousandlabs.ohara.download.DownloadJob
 import com.thousandlabs.ohara.download.Downloads
@@ -117,42 +120,57 @@ private enum class LibSort(val label: String) {
     TITLE("Titre"), NOTE("Ma note"), PROGRESS("Progression"), WORDS("Longueur")
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Un groupe de fics dans un onglet de la bibliothèque. */
+private class Group(val title: String?, val fics: List<Fic>)
+
+/** Fic à jour : tous les chapitres parus sont lus, la suite n'est pas encore là. */
+private fun waiting(f: Fic) = Shelving.caughtUp(f) && f.newChapters == 0
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LibraryTab() {
     val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
     val fics by Library.fics.collectAsState()
     val pv by Prefs.version.collectAsState()
     val jobs by Downloads.jobs.collectAsState()
     val check by UpdateChecker.progress.collectAsState()
-    var shelf by rememberSaveable { mutableStateOf("") }
+    // onglet : une étagère de lecture, ou "" pour toutes les fics
+    var tab by rememberSaveable { mutableStateOf(Prefs.getString("lib_tab", Shelves.READING)) }
+    var free by rememberSaveable { mutableStateOf("") }
     var sortIdx by rememberSaveable { mutableStateOf(Prefs.getInt("lib_sort", 0)) }
     var onlyNew by rememberSaveable { mutableStateOf(false) }
+    var onlyKept by rememberSaveable { mutableStateOf(false) }
     var siteFilter by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var coll by rememberSaveable { mutableStateOf("") }
     var selection by remember { mutableStateOf(setOf<String>()) }
     var menu by remember { mutableStateOf(false) }
-    var sortMenu by remember { mutableStateOf(false) }
+    var filters by remember { mutableStateOf(false) }
     var shelfMenu by remember { mutableStateOf(false) }
     var newShelf by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var gridView by rememberSaveable { mutableStateOf(Prefs.getBool("lib_grid", false)) }
-    @Suppress("UNUSED_EXPRESSION") pv
     val sort = LibSort.entries[sortIdx.coerceIn(0, LibSort.entries.lastIndex)]
 
     val collections = remember(fics, pv) { com.thousandlabs.ohara.discover.Collections.build(fics) }
     val currentColl = collections.firstOrNull { it.id == coll }
-    val shown = remember(fics, shelf, sort, onlyNew, query, siteFilter, pv, currentColl) {
+    val filterCount = listOf(free.isNotEmpty(), onlyNew, onlyKept, siteFilter.isNotEmpty(), sort != LibSort.OPENED).count { it }
+    // une recherche porte sur toute la bibliothèque, quel que soit l'onglet
+    val everywhere = query.isNotBlank() || currentColl != null || onlyNew
+    val shown = remember(fics, tab, free, sort, onlyNew, onlyKept, query, siteFilter, pv, currentColl) {
         var l = fics
         if (currentColl != null) l = l.filter { it.id in currentColl.ids }
-        if (shelf.isNotEmpty()) l = l.filter { shelf in it.shelves }
+        if (tab.isNotEmpty() && !everywhere) l = l.filter { tab in it.shelves }
+        if (free.isNotEmpty()) l = l.filter { free in it.shelves }
         if (onlyNew) l = l.filter { it.newChapters > 0 || it.completedAlert }
+        if (onlyKept) l = l.filter { Library.downloadedCount(it.id) > 0 }
         if (siteFilter.isNotEmpty()) l = l.filter { it.site.code == siteFilter }
         if (query.isNotBlank()) {
             val q = query.trim().lowercase()
-            l = l.filter { f -> f.title.lowercase().contains(q) || f.author.lowercase().contains(q) || f.fandoms.any { it.lowercase().contains(q) } || f.comment.lowercase().contains(q) }
+            l = l.filter { f -> f.title.lowercase().contains(q) || f.author.lowercase().contains(q) || f.fandoms.any { it.lowercase().contains(q) } ||
+                f.characters.any { it.lowercase().contains(q) } || f.comment.lowercase().contains(q) }
         }
         when (sort) {
             LibSort.OPENED -> l.sortedByDescending { maxOf(it.lastOpened, it.addedAt) }
@@ -164,8 +182,18 @@ fun LibraryTab() {
             LibSort.WORDS -> l.sortedByDescending { it.words }
         }
     }
+    val groups = remember(shown, tab, everywhere) {
+        if (tab == Shelves.READING && !everywhere) {
+            val fresh = shown.filter { it.newChapters > 0 || it.completedAlert }
+            val rest = shown - fresh.toSet()
+            listOf(Group("Nouveaux chapitres", fresh), Group("En pleine lecture", rest.filterNot { waiting(it) }), Group("À jour, en attente de la suite", rest.filter { waiting(it) }))
+                .filter { it.fics.isNotEmpty() }
+                .let { g -> if (g.size == 1 && g[0].title == "En pleine lecture") listOf(Group(null, g[0].fics)) else g }
+        } else listOf(Group(null, shown))
+    }
     val dupes = remember(fics, pv) { Dupes.find(fics) }
     val newCount = fics.count { it.newChapters > 0 || it.completedAlert }
+    fun toggle(id: String) { selection = if (id in selection) selection - id else selection + id }
 
     Scaffold(
         topBar = {
@@ -176,31 +204,27 @@ fun LibraryTab() {
                     actions = {
                         IconButton(onClick = { selection = shown.map { it.id }.toSet() }) { Icon(Icons.Outlined.SelectAll, "Tout sélectionner") }
                         Column {
-                            IconButton(onClick = { shelfMenu = true }) { Icon(Icons.Outlined.Bookmarks, "Étagère") }
+                            IconButton(onClick = { shelfMenu = true }) { Icon(Icons.Outlined.Bookmarks, "Ranger") }
                             DropdownMenu(shelfMenu, onDismissRequest = { shelfMenu = false }) {
+                                fun done(msg: String) { shelfMenu = false; Toast.show(msg); selection = emptySet() }
+                                DropdownMenuItem(text = { Text("Rangement automatique") }, leadingIcon = { Icon(Icons.Outlined.Autorenew, null) }, onClick = {
+                                    selection.forEach { Library.pin(it, "") }; done("Rangées automatiquement.")
+                                })
                                 Shelves.all().forEach { (id, label) ->
                                     DropdownMenuItem(text = { Text("Ranger dans « $label »") }, onClick = {
-                                        val states = setOf(Shelves.READING, Shelves.DONE, Shelves.ABANDONED)
-                                        selection.forEach { fid ->
-                                            Library.update(fid) { f ->
-                                                // « En cours », « Déjà lues » et « Abandonnées » s'excluent
-                                                if (id in states) f.copy(shelves = f.shelves - states - Shelves.TO_READ + id) else f.copy(shelves = f.shelves + id)
-                                            }
-                                        }
-                                        shelfMenu = false; Toast.show("Rangées dans « $label »."); selection = emptySet()
+                                        selection.forEach { fid -> if (id in Shelving.STATES) Library.pin(fid, id) else Library.setShelf(fid, id, true) }
+                                        done("Rangées dans « $label ».")
                                     })
                                 }
+                                if (free.isNotEmpty()) DropdownMenuItem(text = { Text("Retirer de « ${Shelves.label(free)} »") }, onClick = {
+                                    selection.forEach { Library.setShelf(it, free, false) }; shelfMenu = false; selection = emptySet()
+                                })
                                 androidx.compose.material3.HorizontalDivider()
-                                DropdownMenuItem(text = { Text("Marquer comme terminées") }, leadingIcon = { Icon(Icons.Outlined.TaskAlt, null) }, onClick = {
-                                    selection.mapNotNull { Library.get(it) }.forEach { setStatus(it, com.thousandlabs.ohara.data.FicStatus.COMPLETE) }
-                                    shelfMenu = false; Toast.show("Marquées « Terminée »."); selection = emptySet()
+                                DropdownMenuItem(text = { Text("L'histoire est terminée") }, leadingIcon = { Icon(Icons.Outlined.TaskAlt, null) }, onClick = {
+                                    selection.mapNotNull { Library.get(it) }.forEach { setStatus(it, com.thousandlabs.ohara.data.FicStatus.COMPLETE) }; done("Marquées « Terminée ».")
                                 })
-                                DropdownMenuItem(text = { Text("Marquer comme en cours") }, leadingIcon = { Icon(Icons.Outlined.Autorenew, null) }, onClick = {
-                                    selection.mapNotNull { Library.get(it) }.forEach { setStatus(it, com.thousandlabs.ohara.data.FicStatus.ONGOING) }
-                                    shelfMenu = false; Toast.show("Marquées « En cours »."); selection = emptySet()
-                                })
-                                if (shelf.isNotEmpty()) DropdownMenuItem(text = { Text("Retirer de « ${Shelves.label(shelf)} »") }, onClick = {
-                                    selection.forEach { Library.setShelf(it, shelf, false) }; shelfMenu = false; selection = emptySet()
+                                DropdownMenuItem(text = { Text("L'histoire continue") }, leadingIcon = { Icon(Icons.Outlined.Autorenew, null) }, onClick = {
+                                    selection.mapNotNull { Library.get(it) }.forEach { setStatus(it, com.thousandlabs.ohara.data.FicStatus.ONGOING) }; done("Marquées « En cours ».")
                                 })
                             }
                         }
@@ -210,7 +234,7 @@ fun LibraryTab() {
                         }) { Icon(Icons.Outlined.Download, "Télécharger") }
                         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Supprimer") }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.primaryContainer)
                 )
             } else {
                 TopAppBar(
@@ -218,71 +242,57 @@ fun LibraryTab() {
                     title = {
                         if (searching) OutlinedTextField(
                             value = query, onValueChange = { query = it }, singleLine = true,
-                            placeholder = { Text("Titre, auteur, fandom…") }, modifier = Modifier.fillMaxWidth().padding(end = 4.dp)
-                        ) else Column {
-                            Text("Bibliothèque", style = MaterialTheme.typography.titleLarge.merge(SerifTitle))
-                            Text(Fmt.plural(fics.size, "fic"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                            placeholder = { Text("Titre, auteur, fandom, personnage…") }, modifier = Modifier.fillMaxWidth().padding(end = 4.dp)
+                        ) else Text("Bibliothèque", style = MaterialTheme.typography.titleLarge.merge(SerifTitle))
                     },
                     actions = {
                         IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
                             Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search, "Chercher dans la bibliothèque")
                         }
                         if (!searching) {
-                            IconButton(onClick = { gridView = !gridView; Prefs.putBool("lib_grid", gridView) }) {
-                                Icon(if (gridView) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView, if (gridView) "Affichage en liste" else "Affichage en couvertures")
-                            }
-                            IconButton(onClick = { Nav.push(Screen.Add) }) { Icon(Icons.Outlined.Add, "Ajouter des fics") }
-                            IconButton(onClick = { UpdateChecker.checkAll(context.applicationContext); Toast.show("Recherche de nouveaux chapitres…") }) {
-                                Icon(Icons.Outlined.Refresh, "Vérifier les nouveaux chapitres")
+                            BadgedBox(badge = { if (filterCount > 0) Badge(Modifier.padding(top = 8.dp, end = 8.dp)) { Text("$filterCount") } }) {
+                                IconButton(onClick = { filters = true }) { Icon(Icons.Outlined.Tune, "Trier et filtrer") }
                             }
                             Column {
                                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Plus") }
                                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(text = { Text("File de téléchargement") }, leadingIcon = { Icon(Icons.Outlined.Download, null) }, onClick = { menu = false; Nav.push(Screen.Downloads) })
+                                    DropdownMenuItem(text = { Text("Ajouter des fics") }, leadingIcon = { Icon(Icons.Outlined.Add, null) }, onClick = { menu = false; Nav.push(Screen.Add) })
+                                    DropdownMenuItem(text = { Text("Vérifier les nouveaux chapitres") }, leadingIcon = { Icon(Icons.Outlined.Refresh, null) }, onClick = {
+                                        menu = false; UpdateChecker.checkAll(context.applicationContext); Toast.show("Recherche de nouveaux chapitres…")
+                                    })
+                                    DropdownMenuItem(text = { Text("Atelier") }, leadingIcon = { Icon(Icons.Outlined.EditNote, null) }, onClick = { menu = false; Nav.push(Screen.Workshop()) })
+                                    DropdownMenuItem(text = { Text("Téléchargements") }, leadingIcon = { Icon(Icons.Outlined.Download, null) }, onClick = { menu = false; Nav.push(Screen.Downloads) })
                                     DropdownMenuItem(text = { Text("Rechercher dans les chapitres") }, leadingIcon = { Icon(Icons.Outlined.FindInPage, null) }, onClick = { menu = false; Nav.push(Screen.ChapterSearch()) })
                                     DropdownMenuItem(text = { Text("Statistiques de lecture") }, leadingIcon = { Icon(Icons.Outlined.BarChart, null) }, onClick = { menu = false; Nav.push(Screen.Stats) })
                                     DropdownMenuItem(text = { Text("Doublons") }, leadingIcon = { Icon(Icons.Outlined.MergeType, null) }, onClick = { menu = false; Nav.push(Screen.Duplicates) })
-                                    DropdownMenuItem(text = { Text("Nouvelle étagère") }, leadingIcon = { Icon(Icons.Outlined.Bookmarks, null) }, onClick = { menu = false; newShelf = true })
                                     DropdownMenuItem(text = { Text("Comment faire") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.HelpOutline, null) }, onClick = { menu = false; Nav.push(Screen.Guide) })
                                 }
                             }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.background)
                 )
             }
         }
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            // étagères
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = shelf.isEmpty(), onClick = { shelf = "" }, label = { Text("Toutes") })
-                Shelves.all().forEach { (id, label) ->
-                    val n = fics.count { id in it.shelves }
-                    FilterChip(selected = shelf == id, onClick = { shelf = if (shelf == id) "" else id }, label = { Text(if (n > 0) "$label  $n" else label) })
-                }
-                FilterChip(selected = false, onClick = { newShelf = true }, label = { Text("Nouvelle") }, leadingIcon = { Icon(Icons.Outlined.Add, null) })
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    FilterChip(selected = false, onClick = { sortMenu = true }, label = { Text(sort.label) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) })
-                    DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
-                        LibSort.entries.forEach { s ->
-                            DropdownMenuItem(text = { Text(s.label) }, onClick = { sortIdx = s.ordinal; Prefs.putInt("lib_sort", s.ordinal); sortMenu = false })
-                        }
-                    }
-                }
-                FilterChip(selected = onlyNew, onClick = { onlyNew = !onlyNew }, label = { Text(if (newCount > 0) "Nouveautés  $newCount" else "Nouveautés") })
-                listOf(Site.FFN, Site.SB, Site.WN, Site.OTHER, Site.LOCAL).filter { s -> fics.any { it.site == s } }.forEach { s ->
-                    FilterChip(selected = siteFilter == s.code, onClick = { siteFilter = if (siteFilter == s.code) "" else s.code }, label = { Text(s.short) })
+            // Les quatre étagères de lecture se remplissent toutes seules (voir Shelving)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(Shelves.READING to "En cours", Shelves.TO_READ to "À lire", Shelves.DONE to "Terminées", Shelves.ABANDONED to "Abandonnées", "" to "Toutes").forEach { (id, label) ->
+                    val n = if (id.isEmpty()) fics.size else fics.count { id in it.shelves }
+                    ShelfTab(label, n, tab == id && !everywhere) { tab = id; Prefs.putString("lib_tab", id); coll = ""; onlyNew = false }
                 }
             }
-            if (currentColl != null) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)) {
-                    InputChip(selected = true, onClick = { coll = "" }, label = { Text("Collection : ${currentColl.title}") },
-                        leadingIcon = { Icon(Icons.Outlined.AutoAwesomeMosaic, null, Modifier.size(18.dp)) },
-                        trailingIcon = { Icon(Icons.Outlined.Close, "Quitter la collection", Modifier.size(18.dp)) })
+            // Ce qui restreint la liste reste visible, et se retire d'un geste
+            if (currentColl != null || free.isNotEmpty() || siteFilter.isNotEmpty() || onlyNew || onlyKept) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    @Composable fun tag(text: String, off: () -> Unit) = InputChip(selected = true, onClick = off, label = { Text(text) },
+                        trailingIcon = { Icon(Icons.Outlined.Close, "Retirer", Modifier.size(18.dp)) })
+                    if (currentColl != null) tag("Collection : ${currentColl.title}") { coll = "" }
+                    if (free.isNotEmpty()) tag(Shelves.label(free)) { free = "" }
+                    if (siteFilter.isNotEmpty()) tag(Site.of(siteFilter).label) { siteFilter = "" }
+                    if (onlyNew) tag("Nouveautés") { onlyNew = false }
+                    if (onlyKept) tag("Sur le téléphone") { onlyKept = false }
                 }
             }
             if (check.running) {
@@ -292,9 +302,7 @@ fun LibraryTab() {
                     LinearProgressIndicator(progress = { if (check.total > 0) check.done.toFloat() / check.total else 0f }, modifier = Modifier.fillMaxWidth())
                 }
             } else if (check.summary.isNotEmpty()) {
-                NoteCard(check.summary, icon = Icons.Outlined.Verified, action = {
-                    TextButton(onClick = { onlyNew = true }) { Text("Voir") }
-                })
+                NoteCard(check.summary, icon = Icons.Outlined.Verified, action = { TextButton(onClick = { onlyNew = true }) { Text("Voir") } })
             }
             val active = jobs.filter { it.state != DownloadJob.State.ERROR }
             if (active.isNotEmpty()) {
@@ -310,10 +318,6 @@ fun LibraryTab() {
                     action = { TextButton(onClick = { Nav.push(Screen.Downloads) }) { Text("Ouvrir") } }
                 )
             }
-            if (dupes.isNotEmpty() && shelf.isEmpty() && query.isBlank()) {
-                NoteCard("${Fmt.plural(dupes.size, "doublon possible", "doublons possibles")} (même fic sur deux sites).", icon = Icons.Outlined.MergeType,
-                    action = { TextButton(onClick = { Nav.push(Screen.Duplicates) }) { Text("Fusionner") } })
-            }
             if (fics.isEmpty()) {
                 EmptyState(Icons.Outlined.LocalLibrary, "Votre bibliothèque est vide",
                     "Lisez une fic dans le navigateur : elle arrive ici toute seule après ${Fmt.number(ReadTracker.threshold.toLong())} mots lus. Vous pouvez aussi l'ajouter tout de suite depuis le menu du navigateur.") {
@@ -321,56 +325,97 @@ fun LibraryTab() {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { Nav.home() }) { Icon(Icons.Outlined.Public, null); Spacer(Modifier.width(8.dp)); Text("Ouvrir le navigateur") }
                 }
-            } else if (shown.isEmpty()) {
-                EmptyState(Icons.Outlined.Search, "Aucune fic ici", "Changez d'étagère ou de filtre.")
             } else {
-                val resume = if (shelf.isEmpty() && query.isBlank() && !onlyNew && selection.isEmpty())
-                    fics.filter { it.lastOpened > 0 && Shelves.DONE !in it.shelves && Shelves.ABANDONED !in it.shelves }.maxByOrNull { it.lastOpened } else null
+                val plain = !everywhere && free.isEmpty() && siteFilter.isEmpty() && !onlyKept && selection.isEmpty()
+                val resume = if (plain && tab == Shelves.READING) shown.filter { it.lastOpened > 0 && !waiting(it) }.maxByOrNull { it.lastOpened } else null
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = ListPadding) {
                     if (resume != null) item(key = "reprendre") { ResumeCard(resume) }
-                    if (collections.isNotEmpty() && currentColl == null && shelf.isEmpty() && query.isBlank() && !onlyNew && selection.isEmpty()) item(key = "collections") {
-                        Text("Collections", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(collections, key = { it.id }) { c -> CollectionCard(c, fics) { coll = c.id } }
+                    if (plain && tab.isEmpty()) {
+                        if (dupes.isNotEmpty()) item(key = "doublons") {
+                            NoteCard("${Fmt.plural(dupes.size, "doublon possible", "doublons possibles")} (même fic sur deux sites).", icon = Icons.Outlined.MergeType,
+                                action = { TextButton(onClick = { Nav.push(Screen.Duplicates) }) { Text("Fusionner") } })
                         }
-                        Spacer(Modifier.height(8.dp))
+                        if (collections.isNotEmpty()) item(key = "collections") {
+                            Text("Collections", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp))
+                            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(collections, key = { it.id }) { c -> CollectionCard(c, fics) { coll = c.id } }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
                     }
-                    if (gridView) {
-                        val rows = shown.chunked(3)
-                        items(rows, key = { r -> "g" + r.first().id }) { r ->
+                    if (shown.isEmpty()) item(key = "vide") {
+                        when {
+                            !plain -> EmptyState(Icons.Outlined.Search, "Aucune fic ici", "Retirez un filtre ou changez de recherche.")
+                            tab == Shelves.READING -> EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Aucune lecture en cours", "Dès que vous ouvrez une fic, elle arrive ici et y reste tant qu'il y a une suite à lire ou à attendre.")
+                            tab == Shelves.TO_READ -> EmptyState(Icons.Outlined.Bookmarks, "Rien en attente", "Les fics ajoutées sans avoir été ouvertes se rangent ici.")
+                            tab == Shelves.DONE -> EmptyState(Icons.Outlined.TaskAlt, "Aucune fic terminée", "Une histoire terminée que vous lisez jusqu'au bout arrive ici toute seule.")
+                            else -> EmptyState(Icons.Outlined.Inventory2, "Aucune fic abandonnée", "Les fics abandonnées par leur auteur, ou sans nouveau chapitre depuis longtemps une fois à jour, se rangent ici.")
+                        }
+                    }
+                    groups.forEach { g ->
+                        if (g.title != null) item(key = "t" + g.title) {
+                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(g.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                Text("${g.fics.size}", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                            }
+                        }
+                        if (gridView) items(g.fics.chunked(3), key = { r -> "g" + r.first().id }) { r ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 r.forEach { f ->
                                     Box(Modifier.weight(1f)) {
-                                        CoverCell(f, f.id in selection,
-                                            onLongClick = { selection = if (f.id in selection) selection - f.id else selection + f.id }) {
-                                            if (selection.isNotEmpty()) selection = if (f.id in selection) selection - f.id else selection + f.id
-                                            else Nav.openFic(f.id)
-                                        }
+                                        CoverCell(f, f.id in selection, onLongClick = { toggle(f.id) }) { if (selection.isNotEmpty()) toggle(f.id) else Nav.openFic(f.id) }
                                     }
                                 }
                                 repeat(3 - r.size) { Spacer(Modifier.weight(1f)) }
                             }
+                        } else items(g.fics, key = { it.id }) { f ->
+                            LibraryRow(f, f.id in selection, onLongClick = { toggle(f.id) }) { if (selection.isNotEmpty()) toggle(f.id) else Nav.openFic(f.id) }
                         }
-                    } else items(shown, key = { it.id }) { f ->
-                        FicRow(
-                            f, showProgress = true, selected = f.id in selection,
-                            onLongClick = { selection = if (f.id in selection) selection - f.id else selection + f.id },
-                            trailing = {
-                                IconButton(onClick = { Nav.push(Screen.FicDetail(f.id)) }) {
-                                    Icon(Icons.Outlined.Info, "Fiche de la fic", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        ) {
-                            if (selection.isNotEmpty()) selection = if (f.id in selection) selection - f.id else selection + f.id
-                            else Nav.openFic(f.id)
-                        }
-                        Divider()
                     }
                 }
             }
         }
     }
 
+    if (filters) ModalBottomSheet(onDismissRequest = { filters = false }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Trier et filtrer", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (filterCount > 0) TextButton(onClick = { free = ""; onlyNew = false; onlyKept = false; siteFilter = ""; sortIdx = 0; Prefs.putInt("lib_sort", 0) }) { Text("Tout effacer") }
+            }
+            FilterTitle("Affichage")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(!gridView, { gridView = false; Prefs.putBool("lib_grid", false) }, { Text("Liste") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ViewList, null, Modifier.size(18.dp)) })
+                FilterChip(gridView, { gridView = true; Prefs.putBool("lib_grid", true) }, { Text("Couvertures") }, leadingIcon = { Icon(Icons.Outlined.GridView, null, Modifier.size(18.dp)) })
+            }
+            FilterTitle("Trier par")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LibSort.entries.forEach { s -> FilterChip(sort == s, { sortIdx = s.ordinal; Prefs.putInt("lib_sort", s.ordinal) }, { Text(s.label) }) }
+            }
+            FilterTitle("Montrer seulement")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(onlyNew, { onlyNew = !onlyNew }, { Text(if (newCount > 0) "Nouveautés  $newCount" else "Nouveautés") })
+                FilterChip(onlyKept, { onlyKept = !onlyKept }, { Text("Sur le téléphone") })
+                listOf(Site.FFN, Site.SB, Site.WN, Site.OTHER, Site.LOCAL).filter { s -> fics.any { it.site == s } }.forEach { s ->
+                    FilterChip(siteFilter == s.code, { siteFilter = if (siteFilter == s.code) "" else s.code }, { Text(s.label) })
+                }
+            }
+            FilterTitle("Mes étagères")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Shelves.free().forEach { (id, label) ->
+                    val n = fics.count { id in it.shelves }
+                    FilterChip(free == id, { free = if (free == id) "" else id; if (free.isNotEmpty()) { tab = ""; Prefs.putString("lib_tab", "") } }, { Text(if (n > 0) "$label  $n" else label) })
+                }
+                FilterChip(false, { filters = false; newShelf = true }, { Text("Nouvelle") }, leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)) })
+            }
+            FilterTitle("Rangement automatique")
+            Text("Une fic à jour, sans nouveau chapitre depuis ce délai, passe dans « Abandonnées ». Elle en revient toute seule si l'auteur reprend.",
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(12 to "1 an", 24 to "2 ans", 36 to "3 ans", 0 to "Jamais").forEach { (m, l) -> FilterChip(Shelving.staleMonths == m, { Shelving.staleMonths = m }, { Text(l) }) }
+            }
+        }
+    }
     if (newShelf) {
         var name by remember { mutableStateOf("") }
         AlertDialog(
@@ -389,6 +434,58 @@ fun LibraryTab() {
             confirmButton = { TextButton(onClick = { selection.forEach { Library.remove(it) }; selection = emptySet(); confirmDelete = false }) { Text("Supprimer") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } }
         )
+    }
+}
+
+@Composable
+private fun FilterTitle(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp, bottom = 2.dp))
+
+/** Onglet d'étagère : nom et nombre de fics. */
+@Composable
+private fun ShelfTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (selected) cs.primary else cs.surfaceContainerHigh).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) cs.onPrimary else cs.onSurface)
+        if (count > 0) { Spacer(Modifier.width(7.dp)); Text("$count", style = MaterialTheme.typography.labelMedium, color = (if (selected) cs.onPrimary else cs.onSurfaceVariant).copy(alpha = 0.75f)) }
+    }
+}
+
+/** Ligne de la bibliothèque : grande couverture, titre, l'essentiel, progression. Le détail est sur la fiche. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun LibraryRow(f: Fic, selected: Boolean, onLongClick: () -> Unit, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().background(if (selected) cs.primaryContainer else Color.Transparent).combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        .padding(start = 16.dp, end = 4.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        CoverTile(f, 60.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(f.title.ifBlank { "Sans titre" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOf(f.fandomLabel.takeIf { f.fandoms.isNotEmpty() }, f.site.label).filterNotNull().joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val total = f.totalChapters
+            val read = (f.maxChapterRead + 1).coerceIn(0, maxOf(total, 0))
+            val state = when {
+                f.deletedFromSite -> "Supprimée du site"
+                f.completedAlert -> "L'histoire est maintenant terminée"
+                f.newChapters > 0 -> Fmt.plural(f.newChapters, "nouveau chapitre", "nouveaux chapitres")
+                Shelves.DONE in f.shelves -> if (f.note >= 0) "Note : ${f.note}/10" else "Lue en entier"
+                Shelving.caughtUp(f) -> if (f.updated > 0) "À jour, dernier chapitre ${Fmt.relative(f.updated)}" else "À jour"
+                read > 0 -> "${Fmt.plural(total - read, "chapitre")} à lire" + if (f.status == com.thousandlabs.ohara.data.FicStatus.COMPLETE) ", histoire terminée" else ""
+                else -> "${Fmt.words(f.words)}, ${Fmt.plural(total, "chapitre")}"
+            }
+            val strong = f.newChapters > 0 || f.completedAlert
+            Text(state, style = MaterialTheme.typography.bodySmall, color = if (f.deletedFromSite) cs.error else if (strong) cs.primary else cs.onSurface.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (total > 0 && read > 0 && read < total) {
+                Spacer(Modifier.height(7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LinearProgressIndicator(progress = { read.toFloat() / total }, modifier = Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)), color = cs.primary, trackColor = cs.surfaceVariant)
+                    Spacer(Modifier.width(10.dp))
+                    Text("$read/$total", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                }
+            }
+        }
+        IconButton(onClick = { Nav.push(Screen.FicDetail(f.id)) }) { Icon(Icons.Outlined.Info, "Fiche de la fic", tint = cs.onSurfaceVariant) }
     }
 }
 
@@ -526,17 +623,17 @@ fun libraryScore(f: Fic) = Scoring.score(f)
 
 /** Carte « Reprendre la lecture » en haut de la bibliothèque. */
 @Composable
-private fun ResumeCard(f: Fic) {
+fun ResumeCard(f: Fic, label: Boolean = true) {
     val cs = MaterialTheme.colorScheme
     androidx.compose.material3.Surface(
         color = cs.primaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(Modifier.clickable { Nav.openFic(f.id) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoverTile(f, 56.dp)
+            CoverTile(f, 72.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Reprendre la lecture", style = MaterialTheme.typography.labelMedium, color = cs.primary)
+                if (label) Text("Reprendre la lecture", style = MaterialTheme.typography.labelMedium, color = cs.primary)
                 Text(f.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = cs.onPrimaryContainer)
                 val total = f.totalChapters
                 Text("Chapitre ${f.progressChapter + 1}" + (if (total > 0) " sur $total" else "") + " · ouverte ${Fmt.relative(f.lastOpened)}",

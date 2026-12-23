@@ -49,7 +49,7 @@ object Library {
                 List(a.length()) { Fic.fromJson(a.getJSONObject(it)) }
             }.getOrDefault(emptyList())
         }
-        _fics.value = list
+        _fics.value = list.map { Shelving.apply(it) }
         ReadingLog.init(root)
     }
 
@@ -81,14 +81,14 @@ object Library {
             val cur = _fics.value
             val i = cur.indexOfFirst { it.id == fic.id }
             val result = if (i >= 0) {
-                val merged = cur[i].mergeSiteData(fic).let { if (shelf != null) it.copy(shelves = it.shelves + shelf) else it }
+                val merged = cur[i].mergeSiteData(fic).let { if (shelf != null) it.copy(shelves = it.shelves + shelf) else it }.let { Shelving.apply(it) }
                 _fics.value = cur.toMutableList().also { it[i] = merged }
                 merged
             } else {
                 val added = fic.copy(
                     addedAt = System.currentTimeMillis(),
                     shelves = fic.shelves + (shelf ?: Shelves.TO_READ)
-                )
+                ).let { Shelving.apply(it) }
                 _fics.value = listOf(added) + cur
                 added
             }
@@ -102,7 +102,7 @@ object Library {
             val cur = _fics.value
             val i = cur.indexOfFirst { it.id == id }
             if (i < 0) return
-            _fics.value = cur.toMutableList().also { it[i] = change(cur[i]) }
+            _fics.value = cur.toMutableList().also { it[i] = Shelving.apply(change(cur[i])) }
             scheduleSave()
         }
     }
@@ -121,7 +121,7 @@ object Library {
     }
 
     fun replaceAll(list: List<Fic>) {
-        synchronized(lock) { _fics.value = list; scheduleSave() }
+        synchronized(lock) { _fics.value = list.map { Shelving.apply(it) }; scheduleSave() }
         downloaded.clear()
         _downloadVersion.value++
     }
@@ -129,6 +129,12 @@ object Library {
     fun setShelf(id: String, shelf: String, on: Boolean) = update(id) {
         it.copy(shelves = if (on) it.shelves + shelf else it.shelves - shelf)
     }
+
+    /** Range à la main sur une étagère de lecture ; [state] vide : retour au rangement automatique. */
+    fun pin(id: String, state: String) = update(id) { it.copy(pin = state) }
+
+    /** Refait le rangement automatique de toutes les fics (réglage changé). */
+    fun reshelve() = synchronized(lock) { _fics.value = _fics.value.map { Shelving.apply(it) }; scheduleSave() }
 
     /** Fusionne deux fiches de la même histoire (publiée sur deux sites) : la plus avancée devient la principale. */
     fun mergeDuplicates(keepId: String, dropId: String) {
@@ -144,6 +150,8 @@ object Library {
                 highlights = it.highlights + drop.highlights.filter { h -> h.chapter < it.totalChapters },
                 secondsRead = it.secondsRead + drop.secondsRead,
                 wordsRead = it.wordsRead + drop.wordsRead,
+                memory = it.memory.ifEmpty { drop.memory }, memoryUpTo = if (it.memory.isEmpty()) drop.memoryUpTo else it.memoryUpTo,
+                ideas = listOf(it.ideas, drop.ideas).filter { s -> s.isNotBlank() }.joinToString("\n"),
                 maxChapterRead = maxOf(it.maxChapterRead, drop.maxChapterRead.coerceAtMost(keep.totalChapters - 1))
             )
         }
@@ -194,6 +202,9 @@ object Library {
         (downloadedSet(id) as MutableSet<Int>).add(index)
         _downloadVersion.value++
     }
+
+    /** Date du fichier d'un chapitre (0 s'il manque) : dit si un texte préparé à l'avance est encore valable. */
+    fun chapterStamp(id: String, index: Int): Long = chapterFile(id, index).lastModified()
 
     fun deleteChapters(id: String) {
         runCatching { ficDir(id).deleteRecursively() }

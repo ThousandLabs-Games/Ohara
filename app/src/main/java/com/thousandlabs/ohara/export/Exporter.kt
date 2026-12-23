@@ -12,7 +12,6 @@ import com.thousandlabs.ohara.sources.Cleaner
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Entities
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
@@ -48,19 +47,25 @@ object Exporter {
     /** Télécharge les chapitres manquants de l'intervalle (les chapitres verrouillés sont ignorés). */
     suspend fun ensureChapters(f: Fic, range: Range, onProgress: (Int, Int) -> Unit) {
         val missing = (range.from..range.to).filter { it in f.chapters.indices && !f.chapters[it].locked && !Library.hasChapter(f.id, it) }
+        ensureList(f, missing, onProgress)
+    }
+
+    suspend fun ensureList(f: Fic, list: List<Int>, onProgress: (Int, Int) -> Unit) {
+        val missing = list.filter { f.chapters.getOrNull(it)?.locked != true }
         missing.forEachIndexed { i, idx ->
+            currentCoroutineContext().ensureActive()
             onProgress(i, missing.size)
             Downloads.ensureChapter(f, idx)
         }
         onProgress(missing.size, missing.size)
     }
 
-    private fun chapterHtml(f: Fic, i: Int): String? {
+    internal fun chapterHtml(f: Fic, i: Int): String? {
         val raw = Library.readChapter(f.id, i) ?: return null
         return Masking.applyToHtml(f, raw, remove = Masking.removeInExports).html
     }
 
-    private fun chapterTitle(f: Fic, i: Int) = f.chapters.getOrNull(i)?.title?.takeIf { it.isNotBlank() } ?: "Chapitre ${i + 1}"
+    internal fun chapterTitle(f: Fic, i: Int) = f.chapters.getOrNull(i)?.title?.takeIf { it.isNotBlank() } ?: "Chapitre ${i + 1}"
 
     private fun outDir(context: Context) = File(context.cacheDir, "exports").apply { mkdirs() }
 
@@ -242,17 +247,16 @@ $points
         val count = range.to - range.from + 1
         for (i in range.from..range.to) {
             onChapter(i - range.from, count)
-            val html = chapterHtml(f, i) ?: continue
-            val text = Cleaner.toText(html)
-            val w = Library.countWords(html)
-            if (words > 0 && words + w > wordsPerPart) {
+            // texte déjà préparé si possible : un chapitre n'est nettoyé qu'une seule fois
+            val c = TextCache.get(f, i) ?: continue
+            if (words > 0 && words + c.words > wordsPerPart) {
                 out += (start..last) to sb.toString()
                 sb.clear(); words = 0; start = -1
             }
             if (start < 0) start = i
             last = i
-            sb.append("=== Chapitre ").append(i + 1).append(" : ").append(chapterTitle(f, i)).append(" ===\n\n").append(text).append("\n\n")
-            words += w
+            sb.append("=== Chapitre ").append(i + 1).append(" : ").append(chapterTitle(f, i)).append(" ===\n\n").append(c.text).append("\n\n")
+            words += c.words
         }
         if (sb.isNotEmpty()) out += (start..last) to sb.toString()
         return out
@@ -323,34 +327,6 @@ $points
         append("# Modèles de consignes pour Claude\n\n")
         append("Copiez l'un de ces modèles dans la conversation, après avoir envoyé les fichiers du pack.\nRemplacez ce qui est entre crochets.\n")
         prompts(f, partCount, range).forEachIndexed { i, p -> append("\n## ").append(i + 1).append(". ").append(p.label).append("\n\n").append(p.text).append('\n') }
-    }
-
-    /**
-     * Fichiers séparés pour « Envoyer à Claude » (l'appli Claude ne lit pas les archives) :
-     * fiche, personnages, surlignages, puis le texte en parties.
-     */
-    suspend fun claudeFiles(context: Context, f0: Fic, range: Range, onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): Pair<List<File>, Int> {
-        val job = currentCoroutineContext()[Job]
-        ensureChapters(f0, range) { d, t ->
-            job?.ensureActive()
-            if (t > 0) onProgress("Téléchargement des chapitres manquants : $d sur $t", d, t)
-        }
-        val f = Library.get(f0.id) ?: f0
-        val dir = File(context.cacheDir, "claude").apply { deleteRecursively(); mkdirs() }
-        val base = fileName(f, Format.TXT).removeSuffix(".txt").take(50).trim()
-        val parts = parts(f, range, Prefs.packWordsPerPart.coerceAtLeast(5000)) { d, t ->
-            job?.ensureActive()
-            onProgress("Préparation des fichiers : chapitre ${d + 1} sur $t", d, t)
-        }
-        job?.ensureActive()
-        onProgress("Création des fichiers…", 0, 0)
-        val out = mutableListOf<File>()
-        fun put(name: String, text: String) { out += File(dir, name).apply { writeText(text) } }
-        put("1 - $base - fiche.md", fiche(f))
-        if (f.characterNotes.isNotEmpty() || f.characters.isNotEmpty()) put("2 - $base - personnages.md", personnages(f))
-        if (f.highlights.isNotEmpty()) put("3 - $base - surlignages.md", surlignages(f))
-        parts.forEachIndexed { i, (r, text) -> put("${4 + i} - $base - partie ${i + 1} (ch. ${r.first + 1}-${r.last + 1}).txt", text) }
-        return out to parts.size
     }
 
     private fun lisezMoi(f: Fic, parts: List<Pair<IntRange, String>>): String = buildString {

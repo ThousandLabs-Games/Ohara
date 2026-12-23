@@ -621,6 +621,11 @@ private fun TranslationSection() {
         slang = it; com.thousandlabs.ohara.translate.Slang.enabled = it; BrowserHolder.retranslateOpenTab()
     }
     SlangKeepBlock()
+    if (online) LiteraryBlock()
+    var ahead by remember { mutableStateOf(com.thousandlabs.ohara.translate.Ahead.enabled) }
+    if (online) SwitchRow("Préparer le chapitre suivant", "Pendant que vous lisez, le chapitre d'après est traduit s'il est déjà sur le téléphone : il s'ouvre directement en français.", ahead) {
+        ahead = it; com.thousandlabs.ohara.translate.Ahead.enabled = it
+    }
     if (online && Tr.onlineRetryIn > 0) {
         Text("Le service en ligne est en pause (nouvel essai dans environ ${(Tr.onlineRetryIn / 1000 + 59) / 60} min) : le téléphone traduit en attendant, puis tout reprend en ligne tout seul.",
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -759,4 +764,57 @@ private fun NightFilterSettings() {
     Slider(NightFilter.warmth, { NightFilter.warmth = it }, valueRange = 0f..1f, modifier = Modifier.padding(horizontal = 16.dp))
     Text("Pénombre : ${(NightFilter.dim * 100).toInt()} %", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp))
     Slider(NightFilter.dim, { NightFilter.dim = it }, valueRange = 0f..1f, modifier = Modifier.padding(horizontal = 16.dp))
+}
+
+/** Traduction littéraire : clé gratuite du lecteur, qualité, consignes personnelles. */
+@Composable
+private fun LiteraryBlock() {
+    val lit = com.thousandlabs.ohara.translate.Literary
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var on by remember { mutableStateOf(lit.enabled) }
+    var key by remember { mutableStateOf(lit.key) }
+    var draft by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+    SectionTitle("Traduction littéraire")
+    Text("Une intelligence artificielle (Gemini) reprend la traduction en comprenant la scène : qui parle à qui, tutoiement, ironie, argot. " +
+        "La traduction ordinaire s'affiche d'abord, puis chaque paragraphe est remplacé par sa version littéraire. Il faut une clé Google AI Studio, gratuite, à créer une seule fois avec un compte Google.",
+        Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (key.isBlank()) {
+        SettingRow("1. Créer la clé gratuite", "Ouvre aistudio.google.com dans votre navigateur habituel : « Create API key », puis copiez-la", Icons.AutoMirrored.Outlined.OpenInNew, onClick = {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(lit.KEY_URL))) }
+        })
+        androidx.compose.material3.OutlinedTextField(draft, { draft = it.trim(); result = "" }, singleLine = true, label = { Text("2. Coller la clé ici") },
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+        TextButton(enabled = draft.length > 20 && !busy, onClick = {
+            busy = true; result = "Essai en cours…"
+            scope.launch {
+                runCatching { lit.check(draft) }
+                    .onSuccess { lit.key = draft; key = draft; draft = ""; result = "Clé valable. Essai : $it"; BrowserHolder.retranslateOpenTab() }
+                    .onFailure { result = "Échec : ${it.message ?: "pas de connexion"}" }
+                busy = false
+            }
+        }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(if (busy) "Essai…" else "3. Essayer et enregistrer") }
+    } else {
+        SwitchRow("Activer la traduction littéraire", when {
+            !on -> "Coupée : la traduction ordinaire reste affichée"
+            !lit.available -> "En pause (${lit.trouble}), reprise dans environ ${(lit.pausedFor / 60000 + 1)} min. La traduction ordinaire reste affichée."
+            else -> "Active"
+        }, on) { on = it; lit.enabled = it; BrowserHolder.retranslateOpenTab() }
+        var careful by remember { mutableStateOf(lit.careful) }
+        SwitchRow("Modèle le plus soigné", "Un peu meilleur, plus lent, et la limite gratuite est atteinte plus vite", careful) { careful = it; lit.careful = it }
+        var wishes by remember { mutableStateOf(lit.wishes) }
+        androidx.compose.material3.OutlinedTextField(wishes, { wishes = it.take(500) }, label = { Text("Vos consignes (facultatif)") },
+            placeholder = { Text("Tutoiement entre camarades, injures gardées crues…") }, minLines = 2,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            if (wishes.trim() != lit.wishes.trim()) TextButton(onClick = { lit.wishes = wishes.trim(); BrowserHolder.retranslateOpenTab(); Toast.show("Consignes enregistrées.") }) { Text("Enregistrer les consignes") }
+            TextButton(onClick = { lit.key = ""; key = ""; result = ""; Toast.show("Clé effacée du téléphone.") }) { Text("Effacer la clé") }
+        }
+    }
+    if (result.isNotBlank()) Text(result, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
+    Text("Avec une clé gratuite, Google peut utiliser les textes envoyés pour améliorer ses produits. La clé reste sur ce téléphone et n'entre jamais dans une sauvegarde. Un passage refusé ou la limite atteinte : la traduction ordinaire reste.",
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

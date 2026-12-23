@@ -138,7 +138,22 @@ data class Fic(
     /** Statut choisi à la main : les vérifications sur le site ne le remplacent plus. */
     val statusByUser: Boolean = false,
     /** Couverture personnalisée (image gardée sur le téléphone) : date de la dernière image, 0 = couverture automatique. */
-    val coverVersion: Long = 0
+    val coverVersion: Long = 0,
+    /** Étagère de lecture choisie à la main (vide : rangement automatique, voir [Shelving]). */
+    val pin: String = "",
+    // ----- atelier d'écriture avec Claude -----
+    /** Mémoire de l'histoire (résumé dense) envoyée à la place des anciens chapitres. */
+    val memory: String = "",
+    /** Nombre de chapitres couverts par cette mémoire. */
+    val memoryUpTo: Int = 0,
+    /** Nombre de chapitres déjà envoyés à Claude. */
+    val claudeUpTo: Int = 0,
+    /** Envies pour la suite, notées pendant la lecture. */
+    val ideas: String = "",
+    /** Envies parties avec le dernier envoi (pour les reprendre au besoin). */
+    val lastIdeas: String = "",
+    /** Date du dernier envoi de remarques : les suivants ne portent que les nouvelles. */
+    val notesSentAt: Long = 0
 ) {
     val fandomLabel: String get() = fandoms.joinToString(" × ").ifEmpty { "Fandom inconnu" }
 
@@ -165,6 +180,12 @@ data class Fic(
         put("secRead", secondsRead); put("wRead", wordsRead)
         if (statusByUser) put("stUser", true)
         if (coverVersion > 0) put("cv", coverVersion)
+        put("pin", pin)
+        if (memory.isNotEmpty()) { put("mem", memory); put("memTo", memoryUpTo) }
+        if (claudeUpTo > 0) put("clTo", claudeUpTo)
+        if (ideas.isNotEmpty()) put("ideas", ideas)
+        if (lastIdeas.isNotEmpty()) put("ideas0", lastIdeas)
+        if (notesSentAt > 0) put("notesAt", notesSentAt)
     }
 
     companion object {
@@ -193,8 +214,11 @@ data class Fic(
             newChapters = o.optInt("newCh"), completedAlert = o.optBoolean("doneAlert"),
             deletedFromSite = o.optBoolean("deleted"), altUrls = o.optJSONArray("alt").strings(),
             lastChecked = o.optLong("checked"), secondsRead = o.optLong("secRead"), wordsRead = o.optLong("wRead"),
-            statusByUser = o.optBoolean("stUser"), coverVersion = o.optLong("cv")
-        )
+            statusByUser = o.optBoolean("stUser"), coverVersion = o.optLong("cv"),
+            pin = o.optString("pin"),
+            memory = o.optString("mem"), memoryUpTo = o.optInt("memTo"), claudeUpTo = o.optInt("clTo"),
+            ideas = o.optString("ideas"), lastIdeas = o.optString("ideas0"), notesSentAt = o.optLong("notesAt")
+        ).let { if (o.has("pin")) it else Shelving.legacy(it) }
 
         fun makeId(site: Site, storyId: String) = "${site.code}:$storyId"
     }
@@ -240,16 +264,19 @@ object Shelves {
     val builtIn = linkedMapOf(
         TO_READ to "À lire",
         READING to "En cours",
+        DONE to "Terminées",
+        ABANDONED to "Abandonnées",
         FAVORITES to "Favoris",
-        CLAUDE to "Pour Claude",
-        DONE to "Déjà lues",
-        ABANDONED to "Abandonnées"
+        CLAUDE to "Pour Claude"
     )
 
     fun custom(): List<String> = Prefs.getList("custom_shelves")
 
     fun all(): List<Pair<String, String>> =
         builtIn.map { it.key to it.value } + custom().map { "c:$it" to it }
+
+    /** Étagères libres (hors rangement automatique) : favoris, Pour Claude et celles du lecteur. */
+    fun free(): List<Pair<String, String>> = all().filter { it.first !in Shelving.STATES }
 
     fun label(id: String): String = builtIn[id] ?: id.removePrefix("c:")
 

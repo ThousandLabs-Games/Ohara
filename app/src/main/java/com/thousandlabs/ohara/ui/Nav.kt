@@ -29,6 +29,8 @@ sealed class Screen {
     /** Recherche dans le texte des chapitres gardés (d'une fic, ou de toutes). */
     data class ChapterSearch(val ficId: String? = null) : Screen()
     data object MonthReport : Screen()
+    /** Atelier d'écriture avec Claude : la liste, ou une fic. */
+    data class Workshop(val ficId: String? = null) : Screen()
     data object Guide : Screen()
     data object WhatsNew : Screen()
     data object Hidden : Screen()

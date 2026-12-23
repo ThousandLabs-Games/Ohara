@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.FilterChip
@@ -292,7 +293,7 @@ fun TouchSearchPanel(t: Tab, modifier: Modifier = Modifier) {
                         )
                         IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, "Modifier la recherche") }
                     }
-                    IconButton(onClick = { t.searchOff = t.selection?.first; t.search = null }) { Icon(Icons.Outlined.VisibilityOff, "Masquer ce passage…") }
+                    IconButton(onClick = { t.searchOff = t.selection?.first; t.search = null }) { Icon(Icons.Outlined.EditNote, "Noter ou masquer ce passage") }
                     IconButton(onClick = { val u = target; TouchSearch.close(t); BrowserHolder.newTab(u) }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Ouvrir dans un onglet") }
                     IconButton(onClick = { TouchSearch.close(t) }) { Icon(Icons.Outlined.Close, "Fermer") }
                 }

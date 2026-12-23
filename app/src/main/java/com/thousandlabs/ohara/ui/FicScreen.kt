@@ -83,6 +83,9 @@ import com.thousandlabs.ohara.data.Fic
 import com.thousandlabs.ohara.data.Library
 import com.thousandlabs.ohara.data.Prefs
 import com.thousandlabs.ohara.data.Shelves
+import com.thousandlabs.ohara.data.Shelving
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Translate
 import com.thousandlabs.ohara.discover.JunkFilter
 import com.thousandlabs.ohara.discover.Scoring
 import com.thousandlabs.ohara.discover.Types
@@ -223,11 +226,10 @@ fun FicScreen(ficId: String, preview: Fic?) {
                     val started = inLib != null && (inLib.maxChapterRead >= 0 || inLib.progressChapter > 0 || inLib.progressPos > 0f)
                     Button(onClick = {
                         val f = ensureInLibrary(Shelves.READING)
-                        Library.update(f.id) { it.copy(shelves = it.shelves + Shelves.READING - Shelves.TO_READ) }
                         Nav.openFic(f.id)
-                    }, modifier = Modifier.weight(1f)) {
+                    }, modifier = Modifier.weight(1.25f)) {
                         Icon(Icons.AutoMirrored.Outlined.MenuBook, null); Spacer(Modifier.width(8.dp))
-                        Text(if (started) "Reprendre ch. ${inLib!!.progressChapter + 1}" else "Lire")
+                        Text(if (started) "Reprendre ch. ${inLib!!.progressChapter + 1}" else "Lire", maxLines = 1, softWrap = false)
                     }
                     if (inLib == null) OutlinedButton(onClick = { ensureInLibrary(); Toast.show("Ajoutée à « À lire ».") }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Outlined.LibraryAdd, null); Spacer(Modifier.width(8.dp)); Text("Ajouter")
@@ -240,21 +242,21 @@ fun FicScreen(ficId: String, preview: Fic?) {
                         Text(if (downloaded >= fic.totalChapters && fic.totalChapters > 0) "Téléchargée" else "Télécharger")
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { exportSheet = true }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Outlined.FileUpload, null); Spacer(Modifier.width(8.dp)); Text("Exporter")
-                    }
-                    OutlinedButton(onClick = { Nav.push(Screen.Similar(fic)) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Outlined.AutoAwesome, null); Spacer(Modifier.width(8.dp)); Text("Similaires")
-                    }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    MenuTile(Icons.AutoMirrored.Outlined.Send, "Envoyer à Claude") { claudeSheet = true }
+                    MenuTile(Icons.Outlined.EditNote, "Atelier") { Nav.push(Screen.Workshop(ensureInLibrary().id)) }
+                    MenuTile(Icons.Outlined.FileUpload, "Exporter") { exportSheet = true }
+                    MenuTile(Icons.Outlined.AutoAwesome, "Similaires") { Nav.push(Screen.Similar(fic)) }
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.FilledTonalButton(onClick = { claudeSheet = true }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Envoyer à Claude")
+                if (inLib != null && (downloaded > 0 || Recap.available(inLib))) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (Recap.available(inLib)) TextButton(onClick = { Recap.pending = inLib.id }) {
+                        Icon(Icons.Outlined.History, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Précédemment")
                     }
-                    if (inLib != null && Recap.available(inLib)) OutlinedButton(onClick = { Recap.pending = inLib.id }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Outlined.History, null); Spacer(Modifier.width(8.dp)); Text("Précédemment")
-                    }
+                    val ahead = com.thousandlabs.ohara.translate.Ahead.progress
+                    if (ahead?.ficId == inLib.id) TextButton(onClick = { com.thousandlabs.ohara.translate.Ahead.stop() }) { Text("Traduction ${ahead.done}/${ahead.total}, arrêter") }
+                    else if (downloaded > 0 && ahead == null) TextButton(onClick = {
+                        com.thousandlabs.ohara.translate.Ahead.fic(inLib); Toast.show("Traduction des prochains chapitres : gardez Ohara ouverte.")
+                    }) { Icon(Icons.Outlined.Translate, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Traduire à l'avance") }
                 }
             }
             // Statistiques
@@ -302,7 +304,17 @@ fun FicScreen(ficId: String, preview: Fic?) {
             // Partie personnelle
             if (inLib != null) {
                 item {
-                    SectionTitle("Statut de la fic")
+                    SectionTitle("Étagère de lecture")
+                    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = inLib.pin.isEmpty(), onClick = { Library.pin(fic.id, "") }, label = { Text("Automatique") })
+                        listOf(Shelves.READING, Shelves.TO_READ, Shelves.DONE, Shelves.ABANDONED).forEach { id ->
+                            FilterChip(selected = inLib.pin == id, onClick = { Library.pin(fic.id, id) }, label = { Text(Shelves.label(id)) })
+                        }
+                    }
+                    Text(if (inLib.pin.isEmpty()) "Rangée toute seule dans « ${Shelves.label(Shelving.place(inLib))} », selon vos lectures et le statut de l'histoire."
+                        else "Rangée à la main. « Automatique » la laisse de nouveau suivre vos lectures.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                    SectionTitle("Statut de l'histoire")
                     FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(FicStatus.ONGOING, FicStatus.COMPLETE, FicStatus.HIATUS, FicStatus.DROPPED).forEach { st ->
                             FilterChip(selected = inLib.status == st, onClick = { setStatus(inLib, st) }, label = { Text(st.label) })
@@ -322,9 +334,9 @@ fun FicScreen(ficId: String, preview: Fic?) {
                         UpdateChecker.checkAll(context.applicationContext, listOf(fic.id))
                         Toast.show("Le statut suivra de nouveau le site.")
                     }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Suivre le statut du site") }
-                    SectionTitle("Étagères")
+                    SectionTitle("Mes étagères")
                     FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Shelves.all().forEach { (id, label) ->
+                        Shelves.free().forEach { (id, label) ->
                             FilterChip(selected = id in inLib.shelves, onClick = { toggleShelf(inLib, id) }, label = { Text(label) })
                         }
                     }
@@ -562,25 +574,12 @@ fun ExportSheet(fic: Fic, inLibrary: Boolean, onDismiss: () -> Unit) {
     }
 }
 
-/** « En cours », « Déjà lues » et « Abandonnées » s'excluent : en choisir une retire les deux autres (et « À lire »). */
-private val READING_STATES = setOf(Shelves.READING, Shelves.DONE, Shelves.ABANDONED)
+/** Ajoute ou retire une étagère libre (favoris, Pour Claude, étagères du lecteur). */
+fun toggleShelf(f: Fic, id: String) = Library.setShelf(f.id, id, id !in f.shelves)
 
-fun toggleShelf(f: Fic, id: String) {
-    val on = id !in f.shelves
-    Library.update(f.id) { cur ->
-        if (!on) cur.copy(shelves = cur.shelves - id)
-        else if (id in READING_STATES) cur.copy(shelves = cur.shelves - READING_STATES - Shelves.TO_READ + id)
-        else cur.copy(shelves = cur.shelves + id)
-    }
-}
-
-/** Statut choisi à la main. Une fic terminée déjà lue jusqu'au bout passe aussi dans « Déjà lues ». */
+/** Statut de l'histoire choisi à la main ; l'étagère de lecture suit d'elle-même. */
 fun setStatus(f: Fic, st: FicStatus) {
-    val readAll = f.totalChapters > 0 && f.maxChapterRead >= f.totalChapters - 1
-    val toDone = st == FicStatus.COMPLETE && readAll && Shelves.DONE !in f.shelves && Shelves.ABANDONED !in f.shelves
-    Library.update(f.id) { cur ->
-        cur.copy(status = st, statusByUser = true, completedAlert = false,
-            shelves = if (toDone) cur.shelves - READING_STATES - Shelves.TO_READ + Shelves.DONE else cur.shelves)
-    }
-    Toast.show(if (toDone) "Marquée « Terminée » et rangée dans « Déjà lues »." else "Statut : ${st.label}.")
+    Library.update(f.id) { it.copy(status = st, statusByUser = true, completedAlert = false) }
+    val toDone = Shelves.DONE !in f.shelves && Library.get(f.id)?.let { Shelves.DONE in it.shelves } == true
+    Toast.show(if (toDone) "Marquée « Terminée » et rangée dans « Terminées »." else "Statut : ${st.label}.")
 }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.thousandlabs.ohara.data.Prefs
+import com.thousandlabs.ohara.translate.Ahead
+import com.thousandlabs.ohara.translate.Literary
 import com.thousandlabs.ohara.translate.Names
 import com.thousandlabs.ohara.translate.Translate
 import kotlinx.coroutines.launch
@@ -96,8 +98,11 @@ if(g.r>=0)for(var k=0;k<ns.length;k++)if(ns[k].__r===g.r){src=ns[k];break;}
 for(var p=src&&src.parentElement;p&&p!==u.b;p=p.parentElement){var c=p.cloneNode(false);c.removeAttribute('id');c.appendChild(el);el=c;}h.appendChild(el);});
 var top=ns[0];while(top.parentNode&&top.parentNode!==u.b)top=top.parentNode;u.b.insertBefore(h,top);u.h=h;}
 function unbuild(u){if(u.h){if(u.h.parentNode)u.h.parentNode.removeChild(u.h);u.h=null;}}
+function polish(){var h=window.innerHeight||800,now=Date.now();units.forEach(function(u){if(!u.lt)return;
+if(u.at&&now-u.at>8000){var r=u.b.getBoundingClientRect();if(r.bottom>0&&r.top<h)return;}
+var t=u.lt;u.lt=null;u.lit=0;api.set(units.indexOf(u),t);u.lit=1;});}
 var api={scan:scan,
-set:function(i,t){var u=units[i];if(!u||!t||!t.replace(/[⟦⟧⟪⟫\uE000-\uF8FF\s]/g,''))return;u.done=1;var ns=u.n;
+set:function(i,t){var u=units[i];if(!u||u.lit||!t||!t.replace(/[⟦⟧⟪⟫\uE000-\uF8FF\s]/g,''))return;u.done=1;if(!u.at)u.at=Date.now();var ns=u.n;
 var r0=u.b.getBoundingClientRect(),up=r0.top<0;
 var a=ns[0].__orig!=null?ns[0].__orig:ns[0].nodeValue,z=ns[ns.length-1].__orig!=null?ns[ns.length-1].__orig:ns[ns.length-1].nodeValue;
 var lead=a.match(/^\s*/)[0],trail=z.match(/\s*$/)[0];
@@ -111,13 +116,16 @@ var fi=-1,la=-1;out.forEach(function(x,k){if(x){if(fi<0)fi=k;la=k;}});
 if(fi>=0){out[fi]=lead+out[fi];out[la]=out[la]+trail;}}
 ns.forEach(function(x,k){if(x.__orig==null)x.__orig=x.nodeValue;x.nodeValue=out[k];});
 if(up){var d=u.b.getBoundingClientRect().bottom-r0.bottom;if(d)window.scrollBy(0,d);}},
+/* version littéraire : elle remplace la première traduction, mais jamais une phrase en train d'être lue (à l'écran depuis plus de 8 s) :
+   celle-là change dès qu'elle sort de l'écran */
+soft:function(i,t){var u=units[i];if(!u||!t)return;u.lt=t;polish();},
 /* la traduction a échoué : le morceau sera retenté au prochain passage, de plus en plus tard, cinq fois au plus */
 fail:function(i,ms){var u=units[i];if(!u||u.done)return;u.n.forEach(function(x){x.__ohC=(x.__ohC||0)+1;if(x.__ohC<=5){x.__ohF=Date.now()+Math.min(60000,ms*Math.pow(2,x.__ohC-1));x.__oh=0;}});},
 /* traduit par le téléphone faute de mieux : refait en ligne plus tard (quatre fois au plus) */
 again:function(list,ms){setTimeout(function(){if(window.__ohTr!==api)return;var b=[];list.forEach(function(i){var u=units[i];if(u){u.again=(u.again||0)+1;if(u.again<=4)b.push({i:i,t:u.t});}});if(b.length)OharaTr.texts(JSON.stringify(b));},ms);},
-restore:function(){units.forEach(function(u){unbuild(u);u.n.forEach(function(x){if(x.__orig!=null){x.nodeValue=x.__orig;x.__orig=null;}x.__oh=0;x.__ohF=0;x.__ohC=0;});});units=[];clearInterval(window.__ohTrT);window.__ohTr=null;}};
+restore:function(){units.forEach(function(u){unbuild(u);u.n.forEach(function(x){if(x.__orig!=null){x.nodeValue=x.__orig;x.__orig=null;}x.__oh=0;x.__ohF=0;x.__ohC=0;});});units=[];clearInterval(window.__ohTrT);clearInterval(window.__ohTrP);window.__ohTr=null;}};
 window.__ohTr=api;
-scan();window.__ohTrT=setInterval(scan,2500);
+scan();window.__ohTrT=setInterval(scan,2500);window.__ohTrP=setInterval(polish,1500);
 })();"""
 
     fun attach(w: WebView) {
@@ -127,7 +135,12 @@ scan();window.__ohTrT=setInterval(scan,2500);
         }, "OharaTr")
     }
 
-    fun inject(w: WebView) { if (Translate.enabled) w.evaluateJavascript(JS, null) }
+    fun inject(w: WebView) {
+        if (!Translate.enabled) return
+        w.evaluateJavascript(JS, null)
+        // le chapitre suivant, s'il est sur le téléphone, est traduit pendant la lecture : il s'ouvrira déjà en français
+        w.url?.let { Ahead.next(it) }
+    }
 
     /** Retraduit la page ouverte (après un changement dans les noms à ne pas traduire). */
     fun retranslate(w: WebView) {
@@ -146,6 +159,35 @@ scan();window.__ohTrT=setInterval(scan,2500);
 
     private fun show(web: WebView, i: Int, fr: String) = web.post {
         web.evaluateJavascript("if(window.__ohTr)window.__ohTr.set($i,${JSONObject.quote(fr)})", null)
+    }
+
+    /** Version littéraire d'un morceau. */
+    private fun soft(web: WebView, i: Int, fr: String) = web.post {
+        web.evaluateJavascript("if(window.__ohTr)window.__ohTr.soft($i,${JSONObject.quote(fr)})", null)
+    }
+
+    private val polishing = Mutex()
+
+    /** Deuxième passage : les mêmes paragraphes, repris par la traduction littéraire dans l'ordre du texte, à la suite les uns des autres. */
+    private fun polish(items: List<JSONObject>, web: WebView, gen: Int) {
+        if (items.isEmpty()) return
+        AppScope.launch {
+            polishing.withLock {
+                var before = emptyList<String>()
+                // l'ordre du chapitre est gardé : chaque demande voit la fin de la précédente
+                val list = items.sortedBy { it.optInt("i") }
+                val groups = Literary.groups(list.map { it.optString("t") })
+                for (g in groups) {
+                    if (gen != generation || !Translate.enabled || !Literary.available) return@withLock
+                    val part = g.map { list[it] }
+                    val r = try { Translate.literary(part.map { it.optString("t") }, before) }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return@withLock }
+                    if (gen != generation) return@withLock
+                    r.forEachIndexed { k, fr -> if (fr != null) soft(web, part[k].optInt("i"), fr) }
+                    before = r.filterNotNull().takeLast(4)
+                }
+            }
+        }
     }
 
     /** La traduction de ce morceau a échoué : la page le retentera plus tard. */
@@ -174,7 +216,10 @@ scan();window.__ohTrT=setInterval(scan,2500);
                     val sig = Translate.signature()
                     val all = List(items.length()) { items.getJSONObject(it) }
                     // déjà traduits : affichés tout de suite
-                    val todo = all.filter { o -> synchronized(cache) { cache[sig + "\u0000" + o.optString("t")] }?.let { fr -> show(web, o.optInt("i"), fr); false } ?: true }
+                    val done0 = Translate.literary(all.map { it.optString("t") }, cachedOnly = true)
+                    val rest = all.filterIndexed { k, o -> done0[k]?.let { fr -> soft(web, o.optInt("i"), fr); false } ?: true }
+                    if (Literary.active && Literary.available) polish(rest, web, gen)
+                    val todo = rest.filter { o -> synchronized(cache) { cache[sig + "\u0000" + o.optString("t")] }?.let { fr -> show(web, o.optInt("i"), fr); false } ?: true }
                     // le haut de la page d'abord (petit paquet), puis le reste par paquets envoyés en même temps
                     val groups = ArrayList<List<JSONObject>>()
                     var cur = ArrayList<JSONObject>(); var size = 0

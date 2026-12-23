@@ -12,6 +12,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,15 +68,18 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Feuille « Couverture » : choisir une image, revenir à la couverture automatique, copier une description pour un générateur d'images. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun CoverSheet(fic: Fic, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var picked by remember { mutableStateOf<Uri?>(null) }
+    var layout by remember { mutableStateOf(CoverPrompt.Layout.PORTRAIT) }
+    var idea by remember { mutableStateOf("") }
+    var withTitle by remember { mutableStateOf(true) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) picked = uri }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text("Couverture", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -97,10 +102,22 @@ fun CoverSheet(fic: Fic, onDismiss: () -> Unit) {
             if (Covers.has(fic)) SettingRow("Couverture automatique", "Retirer l'image personnalisée", Icons.Outlined.Restore, onClick = {
                 Covers.remove(fic.id); Toast.show("Couverture automatique rétablie."); onDismiss()
             })
-            SettingRow("Copier une description pour un générateur d'images",
-                "En anglais, à coller dans ChatGPT, Gemini ou Bing Image Creator ; l'image obtenue se choisit ensuite ici", Icons.Outlined.ContentCopy, onClick = {
-                    copyText(context, CoverPrompt.build(fic)); Toast.show("Description copiée.")
-                })
+            Spacer(Modifier.height(12.dp))
+            Text("Description pour un générateur d'images", style = MaterialTheme.typography.titleMedium)
+            Text("Choisissez le cadrage, copiez, collez dans Gemini ou ChatGPT, puis revenez ici avec l'image copiée.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverPrompt.Layout.entries.forEach { l -> androidx.compose.material3.FilterChip(layout == l, { layout = l }, { Text(l.label) }) }
+            }
+            Text(layout.help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            androidx.compose.material3.OutlinedTextField(idea, { idea = it.take(600) }, label = { Text("Scène voulue (facultatif)") },
+                placeholder = { Text("Sinon, elle est tirée du résumé") }, minLines = 2, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Écrire le titre dans l'image", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.Switch(withTitle, { withTitle = it })
+            }
+            Button(onClick = { copyText(context, CoverPrompt.build(fic, layout, idea, withTitle)); Toast.show("Description copiée.") }, modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.material3.Icon(Icons.Outlined.ContentCopy, null); Spacer(Modifier.width(8.dp)); Text("Copier la description")
+            }
         }
     }
 
@@ -253,79 +270,3 @@ private fun decode(context: Context, uri: Uri): Bitmap? {
     return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rotation) }, true)
 }
 
-/**
- * Description détaillée, en anglais, d'une couverture à faire dessiner par un générateur d'images
- * (structure éprouvée : sujet, éléments de l'histoire, arrière-plan, style, titre écrit dans l'image, à éviter).
- * Tout vient de la fiche : titre, fandoms, personnages, genres, résumé.
- */
-object CoverPrompt {
-    private val ANIME = listOf("naruto", "boruto", "one piece", "dragon ball", "hero academia", "boku no hero", "dxd", "bleach", "jujutsu",
-        "demon slayer", "kimetsu", "hunter", "attack on titan", "shingeki", "fairy tail", "pokemon", "pokémon", "sword art", "overlord",
-        "one punch", "mob psycho", "saiki", "chainsaw", "black clover", "fate", "evangelion", "re:zero", "konosuba", "tensei", "slime", "anime", "manga")
-    private val COMICS = listOf("marvel", "spider", "avengers", "x-men", "iron man", "thor", "captain america", "dc", "batman", "superman", "justice league", "comics")
-
-    private fun styleOf(f: Fic): String {
-        val all = (f.fandoms + f.tags).joinToString(" ").lowercase()
-        return when {
-            ANIME.any { all.contains(it) } ->
-                "High-end anime key visual, like a premium Japanese light novel cover: painterly semi-realistic rendering, sharp clean lineart on the characters, faithful to the official anime character designs."
-            COMICS.any { all.contains(it) } ->
-                "Premium modern comic book cover art blended with cinematic movie-poster realism: detailed painted rendering, strong anatomy, faithful to the characters' recognizable costumes and designs."
-            else -> "Premium fantasy novel cover illustration: detailed digital painting, cinematic and realistic."
-        }
-    }
-
-    private fun moodOf(f: Fic): String {
-        val g = f.genres.joinToString(" ").lowercase()
-        return when {
-            g.contains("horror") || g.contains("tragedy") -> "dark, oppressive and tragic, deep shadows, desaturated palette with a single blood-red accent"
-            g.contains("romance") -> "warm and intense, golden-hour light, soft glow between the main characters, rich warm palette with a cool contrast"
-            g.contains("humor") || g.contains("parody") -> "bold, energetic and playful while staying polished, vivid saturated colors"
-            g.contains("adventure") || g.contains("action") -> "epic and dynamic, sense of scale and motion, dramatic sky, strong complementary colors"
-            g.contains("angst") || g.contains("hurt") -> "melancholic and tense, cold blue tones with a warm light in the distance"
-            else -> "dramatic and intriguing, cinematic contrast between deep shadows and luminous accents"
-        }
-    }
-
-    fun build(f: Fic): String {
-        val fandom = f.fandoms.joinToString(" × ").ifBlank { "an original world" }
-        val chars = f.characters.take(4)
-        val main = chars.firstOrNull()
-        val others = chars.drop(1)
-        val summary = f.summary.replace(Regex("\\s+"), " ").trim().take(600)
-        val crossover = f.crossover || f.fandoms.size > 1
-        return buildString {
-            appendLine("Create a vertical book cover illustration, 2:3 portrait aspect ratio, for a $fandom fan fiction titled \"${f.title}\".")
-            appendLine()
-            appendLine("SUBJECT")
-            if (main != null) {
-                append("$main, drawn faithfully to the official design (face, hair, eyes, signature outfit and accessories). ")
-                append("Placed in the lower-center third, three-quarter view, looking straight at the viewer with an expression that matches the story: confident, intense, unforgettable. ")
-                appendLine("A clear, striking pose that tells who this character is in this story, with a subtle visual hint of their power or ability.")
-                if (others.isNotEmpty()) appendLine("Secondary characters, smaller and slightly behind or to the sides, each recognizable and on-model: ${others.joinToString(", ")}.")
-            } else {
-                appendLine("The protagonist of the story, in the lower-center third, three-quarter view, looking straight at the viewer, striking and recognizable silhouette.")
-            }
-            if (crossover) appendLine("This is a crossover: blend visual elements of both worlds (${f.fandoms.joinToString(" and ")}) in one coherent scene.")
-            appendLine()
-            if (summary.isNotBlank()) {
-                appendLine("THE STORY, TO TURN INTO SYMBOLS")
-                appendLine("Story summary: \"$summary\"")
-                appendLine("Translate the core idea of this summary into two or three strong visual symbols around the main character (an object, a power, a threat, a place), without spoiling anything and without writing any of these words.")
-                appendLine()
-            }
-            appendLine("BACKGROUND, IN LAYERS")
-            appendLine("A recognizable location from the $fandom universe behind the character, seen at dusk or at night for drama. A distant looming threat or mystery in the sky or on the horizon, barely visible, ominous. Depth from foreground to background.")
-            appendLine()
-            appendLine("STYLE")
-            appendLine(styleOf(f) + " Cinematic dramatic lighting, strong rim light on the main character, deep shadows, rich detail, depth of field. Mood: ${moodOf(f)}. Strong central composition, clear silhouette, readable as a small thumbnail.")
-            appendLine()
-            appendLine("TITLE")
-            appendLine("At the top, in the upper fifth of the image, the title \"${f.title.uppercase()}\" in an elegant, sharp, high-contrast serif typeface, white with a subtle silver edge, perfectly spelled letter by letter, centered. No other text anywhere: no author name, no subtitle, no logo, no watermark, no signature.")
-            appendLine()
-            appendLine("AVOID")
-            append("No chibi or cartoonish style, no off-model faces, no extra limbs or malformed hands, no blurry face, no characters that are not listed, no extra text, no misspelled letters. ")
-            append("If the image contains a list or numbered items, number them in order with none missing or repeated.")
-        }
-    }
-}

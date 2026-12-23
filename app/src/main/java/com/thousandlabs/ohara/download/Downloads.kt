@@ -152,6 +152,8 @@ object Downloads {
                 if (total > 0) Library.update(id) { it.copy(words = total.toLong()) }
             }
             _jobs.update { l -> l.filterNot { it.ficId == id } }
+            // texte préparé dès maintenant : l'envoi à Claude partira sans attente
+            com.thousandlabs.ohara.export.TextCache.warm(id)
             if (done > 0) Notify.doneDownload(app, "${fic.title} : $done chapitre${if (done > 1) "s" else ""}")
         } catch (e: VerificationNeeded) {
             edit(id) { it.copy(state = DownloadJob.State.VERIFY, verifyUrl = e.url, message = "Vérification demandée par le site") }

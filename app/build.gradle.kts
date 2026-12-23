@@ -84,4 +84,7 @@ dependencies {
     implementation("org.jsoup:jsoup:1.18.1")
     // traduction sur le téléphone (modèle anglais → français téléchargé une seule fois)
     implementation("com.google.mlkit:translate:17.0.3")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

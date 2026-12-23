@@ -29,6 +29,8 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 | Traduction en ligne | `translate/Online.kt` |
 | Noms à ne pas traduire, termes officiels | `translate/Names.kt` |
 | Argot et mèmes | `translate/Slang.kt` |
+| Traduction littéraire (Gemini) : clé, modèle, consignes, limites | `translate/Literary.kt` ; mémoire : `translate/Translate.kt` › `literary` ; dans la page : `PageTranslator` › `polish`, `soft` |
+| Traduction à l'avance | `translate/Ahead.kt` (découpage identique à `PageTranslator.JS`) |
 | Italique, gras, souligné, barré : repères et passages perdus | `translate/Marks.kt` ; dans la page : `ui/BrowserExtras.kt` › `fmtOf`, `marked`, `assign`, `rebuild` |
 | Typographie française | `translate/Typo.kt` |
 | Bloqueur de publicités, anti-pistage | `privacy/AdBlocker.kt`, `privacy/Privacy.kt` |
@@ -36,9 +38,10 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 | Accès aux pages, vérifications anti-robot | `net/Fetcher.kt` (point d'entrée), `net/Http.kt`, `net/WebFetcher.kt`, `net/ApiBrowser.kt` (WebNovel) |
 | Fiche d'une fic : données, lecture et écriture JSON | `data/Models.kt` › `Fic`, `ChapterInfo` |
 | Bibliothèque et texte des chapitres | `data/Library.kt` ; écran : `ui/LibraryScreen.kt` |
+| Rangement automatique (En cours, À lire, Terminées, Abandonnées) | `data/Shelving.kt` ; appliqué à chaque écriture par `Library` |
 | Entrée automatique en bibliothèque, temps et mots lus | `ui/ReadTracker.kt` ; journal : `data/Library.kt` › `ReadingLog` |
 | Écran d'une fic, étagères, statut | `ui/FicScreen.kt` › `FicScreen`, `toggleShelf`, `setStatus` |
-| Couvertures | `data/Covers.kt`, `ui/CoverEditor.kt` (dont `CoverPrompt`), `ui/Common.kt` › `AutoCover` |
+| Couvertures | `data/Covers.kt`, `ui/CoverEditor.kt`, `ui/CoverPrompt.kt` (description pour générateur d'images), `ui/Common.kt` › `AutoCover` |
 | Statistiques, bilan du mois, « Précédemment » | `ui/StatsScreen.kt`, `ui/MonthReport.kt`, `ui/Recap.kt` |
 | Recherche avancée multi-sites | `discover/Search.kt` ; écran : `ui/DiscoverScreen.kt` |
 | « Pour vous », « Nouveautés », fics similaires | `discover/Taste.kt` › `Taste`, `Discover` |
@@ -46,7 +49,9 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 | Score « Prometteuse », types de fics, filtre anti-déchets | `discover/Scoring.kt`, `discover/Types.kt`, `discover/JunkFilter.kt` |
 | Recherche dans les chapitres | `ui/ChapterSearch.kt` |
 | Téléchargements, nouveaux chapitres, notifications | `download/Downloads.kt`, `download/DownloadService.kt`, `download/UpdateChecker.kt`, `download/Notify.kt` |
-| Exports EPUB, TXT, Pack Claude | `export/Exporter.kt` ; envoi à Claude : `ui/ClaudeSend.kt` |
+| Exports EPUB, TXT, Pack Claude | `export/Exporter.kt` |
+| Envoi à Claude : formes, tokens, consignes | `export/ClaudePack.kt` ; fenêtre et départ : `ui/ClaudeSend.kt` ; texte préparé : `export/TextCache.kt` |
+| Atelier (remarques, envies, mémoire) | `ui/Workshop.kt` ; « Noter » : `ui/BrowserScreen.kt` › `SelectionBar` |
 | Sauvegarde, restauration, fusion d'un `.ohara` | `backup/Backup.kt` › `create`, `restore`, `appendChapters` |
 | Valeurs des réglages | `data/Prefs.kt` |
 | Écrans de réglages | `ui/SettingsScreen.kt` : une fonction par page (`ReadingSection`, `TranslationSection`…) |
@@ -79,6 +84,10 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 - **Version publiée** : le code est réduit à la compilation (`isMinifyEnabled`). Une classe appelée par son nom ou par réflexion demande une règle dans `app/proguard-rules.pro`.
 - **APK** : `arm64-v8a` uniquement.
 
+- **Étagères de lecture** : ne jamais écrire « en_cours », « a_lire », « lues » ou « abandonnees » dans `shelves`, `Shelving` les recalcule. Pour forcer : `Library.pin`.
+- **Découpage des paragraphes** : tout changement dans `PageTranslator.JS` (`unitsOf`, `marked`) se reporte dans `Ahead.units`, sinon la traduction à l'avance ne sert plus.
+- **Clé Gemini** : `gemini_key` reste dans `Backup.LOCAL_KEYS`.
+
 ## Fics importées (`.ohara`)
 
 Une archive ZIP : `ohara.json` (avec `"app": "Ohara"`), `fics.json` (liste de fiches) et `chapitres/loc_<sid>/<index>.html`.
@@ -93,6 +102,6 @@ Une archive ZIP : `ohara.json` (avec `"app": "Ohara"`), `fics.json` (liste de fi
 
 - Un envoi sur `main` compile, signe et publie une nouvelle version que l'appli propose ensuite au téléchargement.
 - Pour un changement de documentation seul, ajouter `[skip ci]` au message d'enregistrement : aucune version inutile.
-- Pour vérifier la compilation sans rien publier : envoyer sur une branche `test/...`.
+- Pour vérifier la compilation sans rien publier : envoyer sur une branche `test/...`. Les essais de `app/src/test/` (rangement, découpage, couvertures) y sont lancés aussi.
 - Le titre de l'enregistrement devient la note de version : l'écrire en français, pour le lecteur.
 - Auteur : `Thousand Labs <thousandlabs@users.noreply.github.com>`.

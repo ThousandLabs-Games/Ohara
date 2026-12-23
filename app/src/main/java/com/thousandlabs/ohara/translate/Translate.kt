@@ -26,12 +26,15 @@ import kotlin.coroutines.resumeWithException
  * se réaffiche tout de suite, sans réseau et sans nouvelle demande. Au plus [MAX] paragraphes, les plus anciens sortent d'abord.
  */
 internal object DiskMemo {
-    private const val MAX = 9000
+    private const val MAX = 24_000
     private val map = object : LinkedHashMap<String, String>(1024, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > MAX
     }
     private var loaded = false
-    private var dirty = false
+    /** Lignes ajoutées depuis la dernière écriture, et lignes déjà dans le fichier (les anciennes versions comptent aussi). */
+    private val pending = StringBuilder()
+    private var pendingLines = 0
+    private var fileLines = 0
     private var lastFlush = 0L
 
     private fun file() = File(Library.dataDir(), "traductions/memo.tsv").apply { parentFile?.mkdirs() }
@@ -44,7 +47,7 @@ internal object DiskMemo {
         loaded = true
         runCatching {
             val f = file()
-            if (f.exists()) f.forEachLine { l -> val i = l.indexOf('\t'); if (i > 0) map[l.substring(0, i)] = l.substring(i + 1) }
+            if (f.exists()) f.forEachLine { l -> val i = l.indexOf('\t'); fileLines++; if (i > 0) map[l.substring(0, i)] = l.substring(i + 1) }
         }
     }
 
@@ -52,23 +55,30 @@ internal object DiskMemo {
 
     @Synchronized fun put(k: String, v: String) {
         if (v.isBlank() || '\n' in v || '\t' in v) return
-        load(); map[key(k)] = v; dirty = true
+        load(); val h = key(k); map[h] = v; pending.append(h).append('\t').append(v).append('\n'); pendingLines++
     }
 
-    /** Écrit le fichier, au plus toutes les quelques secondes (écriture complète puis remplacement : jamais de fichier à moitié écrit). */
+    /**
+     * Écrit au plus toutes les quelques secondes. Les nouvelles lignes sont ajoutées à la fin du fichier ;
+     * il n'est réécrit en entier (sans les lignes périmées) que lorsqu'il devient trop long.
+     */
     @Synchronized fun flush(force: Boolean = false) {
-        if (!dirty) return
+        if (pendingLines == 0) return
         val now = System.currentTimeMillis()
         if (!force && now - lastFlush < 4000) return
         runCatching {
-            val f = file(); val tmp = File(f.parentFile, "memo.tsv.tmp")
-            tmp.bufferedWriter().use { w -> for ((k, v) in map) { w.write(k); w.write("\t"); w.write(v); w.write("\n") } }
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
-            dirty = false; lastFlush = now
+            val f = file()
+            if (fileLines + pendingLines > MAX * 3 / 2) {
+                val tmp = File(f.parentFile, "memo.tsv.tmp")
+                tmp.bufferedWriter().use { w -> for ((k, v) in map) { w.write(k); w.write("\t"); w.write(v); w.write("\n") } }
+                if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+                fileLines = map.size
+            } else { f.appendText(pending.toString()); fileLines += pendingLines }
+            pending.clear(); pendingLines = 0; lastFlush = now
         }
     }
 
-    @Synchronized fun clear() { loaded = true; map.clear(); dirty = false; runCatching { file().delete() } }
+    @Synchronized fun clear() { loaded = true; map.clear(); pending.clear(); pendingLines = 0; fileLines = 0; runCatching { file().delete() } }
 
     @Synchronized fun size(): Int { load(); return map.size }
 }
@@ -387,6 +397,35 @@ object Translate {
             }
         }
         return out.map { it ?: Out("", false) }
+    }
+
+    // ---------- Traduction littéraire ----------
+
+    /**
+     * Version littéraire (Gemini) de ces paragraphes, quand elle est active ; null là où elle n'est pas disponible.
+     * [cachedOnly] : seulement ce qui est déjà gardé sur le téléphone, sans rien demander.
+     * [before] : les derniers paragraphes français déjà affichés, pour garder le fil (qui parle, tutoiement, ton).
+     */
+    suspend fun literary(list: List<String>, before: List<String> = emptyList(), cachedOnly: Boolean = false): List<String?> {
+        if (!Literary.active) return list.map { null }
+        val sig = signature() + Literary.signature()
+        val out = withContext(Dispatchers.IO) { list.map { DiskMemo.get(sig + "\u0000" + it) } }.toMutableList()
+        if (cachedOnly) return out
+        val miss = list.indices.filter { out[it] == null && !alreadyFrench(Marks.strip(list[it])) }
+        if (miss.isEmpty() || !Literary.available) return out
+        val parts = miss.map { Marks.parts(listOf(list[it])).first() }
+        val r = Literary.translate(parts.map { it.send }, before)
+        withContext(Dispatchers.IO) {
+            miss.forEachIndexed { k, i ->
+                val t = r.getOrNull(k)?.trim().orEmpty()
+                if (!good(parts[k].send, t)) return@forEachIndexed
+                val fr = Typo.french(Marks.Work(parts[k], t).render())
+                out[i] = fr
+                DiskMemo.put(sig + "\u0000" + list[i], fr)
+            }
+            DiskMemo.flush()
+        }
+        return out
     }
 
     suspend fun texts(list: List<String>): List<String> = textsEx(list).map { it.text }

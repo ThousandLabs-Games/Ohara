@@ -848,12 +848,14 @@ fun BrowserHome() {
     var bookmarkDialog by remember { mutableStateOf(false) }
     var readerStyle by remember { mutableStateOf(false) }
     var claudeFic by remember { mutableStateOf<String?>(null) }
+    var ideaFic by remember { mutableStateOf<String?>(null) }
     var maskedSheet by remember { mutableStateOf(false) }
     var siteSheet by remember { mutableStateOf(false) }
-    if (menu) BrowserMenu(t, context, onBookmark = { bookmarkDialog = true }, onReaderStyle = { readerStyle = true }, onClaude = { claudeFic = it }, onMasked = { maskedSheet = true }, onSite = { siteSheet = true }) { menu = false }
+    if (menu) BrowserMenu(t, context, onBookmark = { bookmarkDialog = true }, onReaderStyle = { readerStyle = true }, onClaude = { claudeFic = it }, onIdea = { ideaFic = it }, onMasked = { maskedSheet = true }, onSite = { siteSheet = true }) { menu = false }
     if (maskedSheet) MaskedSheet(t) { maskedSheet = false }
     if (siteSheet) SiteSheet(t) { siteSheet = false }
     claudeFic?.let { id -> Library.get(id)?.let { f -> ClaudeSheet(f) { claudeFic = null } } ?: run { claudeFic = null } }
+    ideaFic?.let { id -> Library.get(id)?.let { f -> IdeaDialog(f) { ideaFic = null } } ?: run { ideaFic = null } }
     if (bookmarkDialog) BookmarkDialog(t.title.ifBlank { t.url }, t.url) { bookmarkDialog = false }
     if (readerStyle) ReaderStyleSheet(t) { readerStyle = false }
     h.linkMenu?.let { link -> LinkMenu(link, context) { h.linkMenu = null } }
@@ -1071,11 +1073,26 @@ private fun SelectionBar(t: Tab) {
     val context = LocalContext.current
     val info = remember(t.url) { BrowserHolder.ficInfo(t.url) }
     val fic = info?.let { Library.get(it.ficId) }
+    var noting by remember { mutableStateOf(false) }
+    val original = if (Translate.enabled) t.selOrig?.first?.trim().orEmpty() else ""
+    if (noting && fic != null) {
+        // page traduite : c'est la phrase anglaise d'origine qui est retenue, celle que Claude connaît
+        val passage = original.ifEmpty { if (sel.first.length > sel.second.length) sel.first else sel.second }.replace(Regex("\\s+"), " ").trim().take(600)
+        NoteDialog(passage, onDismiss = { noting = false }) { n ->
+            val ch = info.chapterIndex ?: info.chapterKey?.let { k -> fic.chapters.indexOfFirst { it.key == k }.takeIf { it >= 0 } } ?: fic.progressChapter
+            Library.update(fic.id) { it.copy(highlights = it.highlights + com.thousandlabs.ohara.data.Highlight(ch, passage, n)) }
+            Toast.show("Passage noté dans l'Atelier.")
+            noting = false
+            t.web?.evaluateJavascript("var s=window.getSelection();if(s)s.removeAllRanges();", null); t.selection = null
+        }
+    }
     var scope by remember(sel) { mutableStateOf(if (info != null) Masking.Scope.FIC else Masking.Scope.ALL) }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text("Masquer : « ${sel.second.take(140)}${if (sel.second.length > 140) "…" else ""} »", style = MaterialTheme.typography.bodySmall, maxLines = 3,
+            Text("Passage : « ${sel.second.take(140)}${if (sel.second.length > 140) "…" else ""} »", style = MaterialTheme.typography.bodySmall, maxLines = 3,
                 overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (original.isNotEmpty()) Text("Texte d'origine : ${original.take(300)}", style = MaterialTheme.typography.bodySmall, maxLines = 4,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (info != null) FilterChip(selected = scope == Masking.Scope.FIC, onClick = { scope = Masking.Scope.FIC }, label = { Text("Cette fic") })
@@ -1094,7 +1111,7 @@ private fun SelectionBar(t: Tab) {
                     t.lastMasked = rule
                     t.selection = null
                 }) { Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Masquer") }
-                Spacer(Modifier.width(8.dp))
+                if (fic != null) TextButton(onClick = { noting = true }) { Icon(Icons.Outlined.EditNote, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Noter") }
                 TextButton(onClick = {
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                         .setPrimaryClip(android.content.ClipData.newPlainText("Ohara", sel.first))
@@ -1219,7 +1236,7 @@ object MenuLayout {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun BrowserMenu(t: Tab, context: Context, onBookmark: () -> Unit, onReaderStyle: () -> Unit, onClaude: (String) -> Unit, onMasked: () -> Unit, onSite: () -> Unit, onClose: () -> Unit) {
+private fun BrowserMenu(t: Tab, context: Context, onBookmark: () -> Unit, onReaderStyle: () -> Unit, onClaude: (String) -> Unit, onIdea: (String) -> Unit, onMasked: () -> Unit, onSite: () -> Unit, onClose: () -> Unit) {
     val h = BrowserHolder
     val info = h.ficInfo(t.url)
     val inLib = info != null && Library.contains(info.ficId)
@@ -1244,6 +1261,8 @@ private fun BrowserMenu(t: Tab, context: Context, onBookmark: () -> Unit, onRead
             onClose()
             if (info != null && inLib) onClaude(info.ficId) else Toast.show("Ajoutez d'abord la fic à la bibliothèque (même menu), puis envoyez-la à Claude.")
         },
+        MenuItem("idea", Icons.Outlined.Lightbulb, "Noter une envie", shown = info != null && inLib) { onClose(); info?.let { onIdea(it.ficId) } },
+        MenuItem("workshop", Icons.Outlined.EditNote, "Atelier") { onClose(); Nav.push(Screen.Workshop(info?.ficId?.takeIf { inLib })) },
         MenuItem("recap", Icons.Outlined.History, "Précédemment",
             shown = info != null && inLib && Library.get(info.ficId)?.let { Recap.available(it) } == true) { onClose(); info?.let { Recap.pending = it.ficId } },
         MenuItem("addfav", Icons.Outlined.StarOutline, if (fav) "Dans les favoris" else "Ajouter aux favoris", active = fav, enabled = !t.isStart) { onClose(); onBookmark() },
@@ -1506,7 +1525,7 @@ private fun StartPage(onSearch: () -> Unit) {
     val lib by Library.fics.collectAsState()
     val clipboard = LocalClipboardManager.current
     val cs = MaterialTheme.colorScheme
-    val recent = remember(lib) { lib.filter { it.lastOpened > 0 }.sortedByDescending { it.lastOpened }.take(10) }
+    val recent = remember(lib) { lib.filter { it.lastOpened > 0 && com.thousandlabs.ohara.data.Shelves.READING in it.shelves }.sortedByDescending { it.lastOpened }.take(10) }
     val updated = lib.count { it.newChapters > 0 || it.completedAlert }
     Surface(Modifier.fillMaxSize(), color = cs.background) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -1529,8 +1548,9 @@ private fun StartPage(onSearch: () -> Unit) {
             }
             if (recent.isNotEmpty()) {
                 SectionTitle("Reprendre la lecture")
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(recent, key = { it.id }) { f ->
+                ResumeCard(recent.first(), label = false)
+                if (recent.size > 1) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(recent.drop(1), key = { it.id }) { f ->
                         Column(Modifier.width(112.dp).clip(RoundedCornerShape(12.dp)).clickable { Nav.openFic(f.id) }.padding(4.dp)) {
                             Box {
                                 CoverTile(f, 104.dp)
@@ -1587,7 +1607,7 @@ private fun StartPage(onSearch: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 MenuTile(Icons.Outlined.LocalLibrary, if (updated > 0) "Bibliothèque ($updated)" else "Bibliothèque", active = updated > 0) { Nav.push(Screen.Library) }
                 MenuTile(Icons.Outlined.Explore, "Découvrir") { Nav.push(Screen.Discover) }
-                MenuTile(Icons.Outlined.Download, "Téléchargements") { Nav.push(Screen.Downloads) }
+                MenuTile(Icons.Outlined.EditNote, "Atelier") { Nav.push(Screen.Workshop()) }
                 MenuTile(Icons.Outlined.History, "Historique") { Nav.push(Screen.HistoryScreen) }
             }
             Spacer(Modifier.height(12.dp))

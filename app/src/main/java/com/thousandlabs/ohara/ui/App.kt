@@ -101,6 +101,7 @@ fun OharaRoot() {
                         Screen.Stats -> StatsScreen()
                         is Screen.ChapterSearch -> ChapterSearchScreen(s.ficId)
                         Screen.MonthReport -> MonthReportScreen()
+                        is Screen.Workshop -> WorkshopScreen(s.ficId)
                         Screen.Guide -> GuideScreen()
                         Screen.WhatsNew -> WhatsNewScreen()
                         Screen.Hidden -> HiddenScreen()

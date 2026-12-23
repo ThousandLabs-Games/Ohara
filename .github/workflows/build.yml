@@ -35,6 +35,8 @@ jobs:
             echo "::warning::Branche de test sans secret : APK de contrôle signé avec la clé de debug (jamais publié)."; unset OH_KEYSTORE
           fi
           chmod +x gradlew
+          # essais automatiques : sur les branches de test seulement, pour ne jamais bloquer une publication
+          case "$GITHUB_REF" in refs/heads/test/*) ./gradlew testReleaseUnitTest --stacktrace ;; esac
           ./gradlew assembleRelease -PbuildNumber=${{ github.run_number }} --stacktrace
 
       - name: Préparer l'APK
