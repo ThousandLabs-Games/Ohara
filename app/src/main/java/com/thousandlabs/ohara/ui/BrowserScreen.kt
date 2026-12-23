@@ -820,9 +820,12 @@ fun BrowserHome() {
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val showBars = editing || h.barsVisible || t.isStart || h.picking || h.findOpen || t.selection != null
+        // barres cachées : la bande du téléphone (heure, batterie) disparaît aussi, le chapitre prend tout l'écran
+        val fullScreen = !showBars && !h.showTabs && t.serverError < 500 && !h.verifying
+        PhoneBar(hidden = fullScreen)
         Column(Modifier.fillMaxSize()) {
             if (showBars) PrivateTint(t.private) { AddressBar(t, editing, onEdit = { editing = it }) }
-            else Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).statusBarsPadding())
+            else if (!fullScreen) Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).statusBarsPadding())
             if (!editing) {
                 if (showBars || t.serverError >= 500 || BrowserHolder.verifying) PageNotes(t)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -861,6 +864,24 @@ fun BrowserHome() {
     h.linkMenu?.let { link -> LinkMenu(link, context) { h.linkMenu = null } }
 }
 
+/**
+ * Cache ou montre la bande du téléphone. Un glissement depuis le haut la fait apparaître un instant ;
+ * elle revient toujours en quittant le navigateur.
+ */
+@Composable
+private fun PhoneBar(hidden: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val bars = remember(view) {
+        (view.context as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+    }
+    val status = androidx.core.view.WindowInsetsCompat.Type.statusBars()
+    LaunchedEffect(hidden) {
+        bars?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hidden) bars?.hide(status) else bars?.show(status)
+    }
+    DisposableEffect(Unit) { onDispose { bars?.show(status) } }
+}
+
 /** Barres sombres pour les onglets privés, comme dans les autres navigateurs. */
 @Composable
 private fun PrivateTint(private: Boolean, content: @Composable () -> Unit) {
@@ -890,6 +911,7 @@ internal fun pageLabel(url: String): String {
 
 internal fun isLocalPage(url: String) = runCatching { java.net.URI(url).host }.getOrNull() == com.thousandlabs.ohara.sources.LocalSource.HOST
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddressBar(t: Tab, editing: Boolean, onEdit: (Boolean) -> Unit) {
     val h = BrowserHolder
@@ -900,7 +922,8 @@ private fun AddressBar(t: Tab, editing: Boolean, onEdit: (Boolean) -> Unit) {
     val focus = remember { FocusRequester() }
     val cs = MaterialTheme.colorScheme
     Surface(color = cs.surfaceContainer, shadowElevation = 1.dp) {
-        Column(Modifier.statusBarsPadding()) {
+        // hauteur fixe même pendant que la bande du téléphone revient : la page ne tressaute pas
+        Column(Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (editing) {
                     TextField(

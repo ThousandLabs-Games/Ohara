@@ -38,6 +38,10 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // plein écran : la page occupe aussi la zone de la caméra, sans bande noire
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         Locker.activity = this
         com.thousandlabs.ohara.net.HiddenHost.container = { if (isDestroyed) null else window.decorView as? android.view.ViewGroup }
         setContent { OharaRoot() }
