@@ -79,6 +79,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -126,7 +127,7 @@ fun SettingsTab() {
             })
             SectionTitle("Lecture et apparence")
             SettingRow("Lecture", "Chapitre suivant en glissant, mode lecture, « Précédemment », plein écran", Icons.AutoMirrored.Outlined.MenuBook, onClick = { Nav.push(Screen.Settings("lecture")) })
-            SettingRow("Apparence", "Thème, couleur, icône de l'appli", Icons.Outlined.Palette, onClick = { Nav.push(Screen.Settings("apparence")) })
+            SettingRow("Apparence", "${PALETTES.size} thèmes, icône de l'appli", Icons.Outlined.Palette, onClick = { Nav.push(Screen.Settings("apparence")) })
             SettingRow("Traduction en français", if (Tr.online) "En ligne, haute qualité (repli sur le téléphone sans réseau)" else "Sur le téléphone uniquement",
                 Icons.Outlined.Translate, onClick = { Nav.push(Screen.Settings("traduction")) })
             SettingRow("Noms à ne pas traduire", if (!Names.enabled) "Désactivé" else (Names.FANDOMS.filter { it.enabled }.map { it.label } + listOfNotNull(Names.userNames.size.takeIf { it > 0 }?.let { Fmt.plural(it, "nom perso") }))
@@ -195,17 +196,17 @@ fun SettingsDetailScreen(section: String) {
 }
 
 private val ICONS = listOf(
-    Triple(R.drawable.ic_bg_a, R.drawable.ic_fg_a, IconSwitcher.Slot.MORNING),
-    Triple(R.drawable.ic_bg_b, R.drawable.ic_fg_b, IconSwitcher.Slot.AFTERNOON),
-    Triple(R.drawable.ic_bg_c, R.drawable.ic_fg_c, IconSwitcher.Slot.EVENING),
-    Triple(R.drawable.ic_bg_d, R.drawable.ic_fg_d, IconSwitcher.Slot.NIGHT)
+    Pair(R.drawable.ic_bg_a, IconSwitcher.Slot.MORNING),
+    Pair(R.drawable.ic_bg_b, IconSwitcher.Slot.AFTERNOON),
+    Pair(R.drawable.ic_bg_c, IconSwitcher.Slot.EVENING),
+    Pair(R.drawable.ic_bg_d, IconSwitcher.Slot.NIGHT)
 )
 
 @Composable
-fun AppIcon(bg: Int, fg: Int, size: Int = 64) {
+fun AppIcon(bg: Int, size: Int = 64) {
     Box(Modifier.size(size.dp).clip(CircleShape)) {
-        Image(painterResource(bg), null, Modifier.fillMaxSize())
-        Image(painterResource(fg), null, Modifier.fillMaxSize())
+        // même cadrage que sur l'écran d'accueil : le lanceur ne montre que les deux tiers du dessin
+        Image(painterResource(bg), null, Modifier.fillMaxSize().scale(1.5f))
     }
 }
 
@@ -244,20 +245,17 @@ private fun ReadingSection() {
 @Composable
 private fun AppearanceSection() {
     val context = LocalContext.current
-    SectionTitle("Thème de l'appli")
-    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        THEMES.forEachIndexed { i, t -> FilterChip(selected = Prefs.appTheme == i, onClick = { Prefs.appTheme = i }, label = { Text(t) }) }
+    SectionTitle("Thèmes")
+    ThemeGrid(PALETTES.indices.toList(), Themes.main) { Themes.main = it }
+    var follow by remember { mutableStateOf(Themes.follow) }
+    SwitchRow("Suivre le mode sombre du téléphone",
+        if (PALETTES[Themes.main].dark) "Le thème choisi est déjà sombre : il reste affiché tout le temps" else "Quand le téléphone passe en mode sombre, Ohara prend le thème de nuit choisi ci-dessous", follow) {
+        follow = it; Themes.follow = it
     }
-    SectionTitle("Couleur")
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ACCENTS.forEachIndexed { i, (name, c) ->
-            Box(Modifier.size(40.dp).clip(CircleShape).background(c)
-                .then(if (Prefs.accent == i) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                .clickable { Prefs.accent = i })
-            @Suppress("UNUSED_EXPRESSION") name
-        }
+    if (follow && !PALETTES[Themes.main].dark) {
+        SectionTitle("Thème de nuit")
+        ThemeGrid(PALETTES.indices.filter { PALETTES[it].dark }, Themes.night) { Themes.night = it }
     }
-    Text(ACCENTS.getOrElse(Prefs.accent) { ACCENTS[0] }.first, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
     SectionTitle("Icône de l'appli")
     Text("L'icône suit le moment de la journée : matin, l'arbre-bibliothèque sur son île ; après-midi, la stèle gravée ; soir, l'intérieur de la bibliothèque ; nuit, l'île sous la lune. Vous pouvez aussi en garder une seule.",
         Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -265,12 +263,12 @@ private fun AppearanceSection() {
     FilterChip(selected = IconSwitcher.fixed < 0, onClick = { IconSwitcher.fixed = -1; Toast.show("L'icône suivra l'heure : elle change toute seule à chaque tranche horaire.") },
         label = { Text("Automatique selon l'heure") }, modifier = Modifier.padding(horizontal = 16.dp))
     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        ICONS.forEach { (bg, fg, slot) ->
+        ICONS.forEach { (bg, slot) ->
             val sel = IconSwitcher.fixed == slot.ordinal
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
                 IconSwitcher.fixed = slot.ordinal; Toast.show("Icône « ${slot.label} » choisie : elle s'affichera à la prochaine extinction de l'écran, ou tout de suite avec « Appliquer maintenant ».")
             }) {
-                Box(Modifier.then(if (sel) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier).padding(3.dp)) { AppIcon(bg, fg) }
+                Box(Modifier.then(if (sel) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier).padding(3.dp)) { AppIcon(bg) }
                 Text(slot.label, style = MaterialTheme.typography.labelMedium)
                 Text(slot.hours, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -817,4 +815,37 @@ private fun LiteraryBlock() {
     if (result.isNotBlank()) Text(result, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
     Text("Avec une clé gratuite, Google peut utiliser les textes envoyés pour améliorer ses produits. La clé reste sur ce téléphone et n'entre jamais dans une sauvegarde. Un passage refusé ou la limite atteinte : la traduction ordinaire reste.",
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Thèmes en petites cartes, chacune peinte avec ses propres couleurs ; toucher une carte l'applique aussitôt. */
+@Composable
+private fun ThemeGrid(list: List<Int>, selected: Int, onPick: (Int) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        list.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { i ->
+                    val p = PALETTES[i]; val on = i == selected
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Appliquer le thème ${p.name}") { onPick(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.bg)
+                            .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)).padding(11.dp)) {
+                            Text("Aa", color = p.text, style = MaterialTheme.typography.titleMedium.merge(SerifTitle))
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.width(30.dp).height(12.dp).clip(CircleShape).background(p.accent))
+                                Box(Modifier.width(18.dp).height(12.dp).clip(CircleShape).background(p.soft))
+                            }
+                            Spacer(Modifier.height(7.dp))
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(p.card).border(1.dp, p.border, RoundedCornerShape(6.dp)).padding(6.dp)) {
+                                Box(Modifier.fillMaxWidth(0.85f).height(4.dp).clip(CircleShape).background(p.text))
+                                Spacer(Modifier.height(4.dp))
+                                Box(Modifier.fillMaxWidth(0.55f).height(4.dp).clip(CircleShape).background(p.muted))
+                            }
+                        }
+                        Text(p.name, style = MaterialTheme.typography.labelMedium, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 6.dp))
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
 }

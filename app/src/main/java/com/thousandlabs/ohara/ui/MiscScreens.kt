@@ -119,6 +119,7 @@ private val GUIDE = listOf(
     "Ranger le menu du navigateur" to "Ouvrez le menu (en bas à droite du navigateur), puis touchez le crayon en haut. Touchez un bouton pour le choisir (il est entouré), puis utilisez les flèches : monter, à gauche, à droite, descendre. « Masquer » le retire du menu (il reste visible en gris pendant le rangement, « Afficher » le remet). « Ordre d'origine » remet le menu comme au départ. « Terminé » pour finir. Les boutons propres aux pages de fic ou au mode lecture apparaissent en gris pendant le rangement, et seulement là où ils servent ensuite. Le menu défile si tous les boutons ne tiennent pas à l'écran.",
     "Lire en plein écran" to "Quand vous descendez dans une page, les barres du haut et du bas disparaissent pour laisser tout l'écran au chapitre ; remontez un peu pour les faire revenir. Réglages › Lecture › « Cacher les barres en lisant » pour désactiver.",
     "Passer au chapitre suivant en glissant" to "Arrivé tout en bas d'un chapitre, continuez à faire défiler vers le bas et gardez le doigt sur l'écran : une jauge se remplit en une seconde, puis le chapitre suivant s'ouvre. Tout en haut, continuez vers le haut pour revenir au chapitre précédent. Lâchez avant la fin de la jauge pour annuler. Fonctionne sur FanFiction.net, SpaceBattles, WebNovel et dans les chapitres téléchargés ; Réglages › Lecture pour le couper.",
+    "Changer de thème" to "Réglages › Apparence › « Thèmes » : dix thèmes complets, cinq clairs (Ohara, Stèle, Parchemin, Corail, Lagon) et cinq sombres (Nuit, Sous-bois, Aurore, Or, Encre au fond noir). Touchez une carte : le fond, les cartes, les textes et les boutons changent aussitôt. « Suivre le mode sombre du téléphone » passe tout seul au thème de nuit de votre choix. Le mode lecture garde son propre thème, réglé dans « Affichage de lecture ».",
     "Mode lecture" to "Menu › « Mode lecture » : la page ne garde que le texte du chapitre, avec des boutons Précédent et Suivant. Menu › « Affichage de lecture » pour choisir le thème (clair, sépia, sombre, noir), la police, la taille, l'interligne, les marges et le texte justifié. Il peut s'appliquer à tous les chapitres d'office (Réglages › Lecture). La traduction et le masquage continuent de fonctionner.",
     "La bibliothèque se remplit toute seule" to "Lisez une fic dans le navigateur : dès que vous en avez lu 10 000 mots (réglable), elle entre dans la bibliothèque, étagère « En cours ». Un chapitre compte comme lu quand vous en avez parcouru 60 %. Sous la barre d'adresse, une ligne indique où vous en êtes. Pour l'ajouter tout de suite : menu › « Ajouter à la bibliothèque ».",
     "Reprendre là où vous vous êtes arrêté" to "Dans la bibliothèque, ou dans « Reprendre la lecture » sur la page d'accueil, touchez une fic : elle s'ouvre exactement à la dernière page lue. Le bouton « i » ouvre sa fiche (étagères, note, commentaire, personnages, chapitres, exports).",
@@ -183,6 +184,12 @@ fun GuideScreen() {
 // ---------- Nouveautés de l'appli ----------
 
 private val VERSIONS = listOf(
+    "Dix thèmes et icônes redessinées — 23 décembre 2026" to listOf(
+        "Dix thèmes complets à choisir d'un geste dans Réglages › Apparence : cinq clairs et cinq sombres. Le fond, les cartes, les textes et les boutons changent ensemble.",
+        "Le mode sombre du téléphone peut lancer le thème de nuit de votre choix.",
+        "Les quatre icônes gardent leurs scènes mais sont entièrement redessinées, avec bien plus de détails.",
+        "L'heure et la batterie restent lisibles en haut de l'écran, quel que soit le thème."
+    ),
     "Grande refonte : bibliothèque, traduction, Atelier — 23 décembre 2026" to listOf(
         "Bibliothèque refaite et rangée toute seule : « En cours », « À lire », « Terminées » et « Abandonnées » suivent vos lectures et le statut de chaque histoire. « En cours » sépare les nouveaux chapitres, les lectures ouvertes et les fics à jour.",
         "Tri, filtres, affichage et étagères réunis dans un seul panneau ; lignes plus claires, avec de grandes couvertures.",

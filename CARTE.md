@@ -55,8 +55,10 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 | Sauvegarde, restauration, fusion d'un `.ohara` | `backup/Backup.kt` › `create`, `restore`, `appendChapters` |
 | Valeurs des réglages | `data/Prefs.kt` |
 | Écrans de réglages | `ui/SettingsScreen.kt` : une fonction par page (`ReadingSection`, `TranslationSection`…) |
+| Dessin des icônes | `res/drawable-xxxhdpi/ic_bg_*.webp` (scène entière) ; `res/drawable/ic_fg_*.xml` : silhouette pour les icônes à thème d'Android |
 | Icônes selon l'heure | `IconSwitcher.kt` et les alias d'activité de `app/src/main/AndroidManifest.xml` |
-| Couleurs et thème, composants communs | `ui/Theme.kt`, `ui/Common.kt` |
+| Thèmes (couleurs) | `ui/Theme.kt` › `PALETTES`, `Themes` ; choix : `ui/SettingsScreen.kt` › `ThemeGrid` |
+| Composants communs | `ui/Common.kt` |
 | Mise à jour de l'appli | `update/AppUpdater.kt` |
 
 ## À mettre à jour à chaque changement visible

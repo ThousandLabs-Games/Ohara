@@ -59,6 +59,7 @@ Ohara réunit au même endroit la recherche, la lecture, le téléchargement et 
 
 ### Le reste
 - Sauvegarde et restauration dans un seul fichier `.ohara` (couvertures comprises), statistiques de lecture, verrouillage par empreinte.
+- Dix thèmes complets, clairs et sombres, avec un thème de nuit qui peut suivre le mode sombre du téléphone.
 - Quatre icônes qui suivent le moment de la journée (changement à l'heure de chaque tranche, ou icône fixe appliquée tout de suite depuis les réglages), mises à jour depuis les versions GitHub, guide « Comment faire » intégré.
 
 ## Installation
