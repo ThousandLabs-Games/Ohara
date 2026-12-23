@@ -52,6 +52,11 @@ object Slang {
     /** Liste à protéger pendant la traduction (vide si l'option est coupée). */
     fun voList(): List<String> = if (!keepOriginal) emptyList() else (VO + userVO).distinct()
 
+    /** Expressions d'argot et mèmes de la liste présents dans [s], que l'interrupteur soit activé ou non. */
+    fun found(s: String): List<String> = (VO + userVO).distinct().filter { e ->
+        Regex(BEFORE + Regex.escape(e) + AFTER, RegexOption.IGNORE_CASE).containsMatchIn(s)
+    }
+
     @Volatile private var voCache: Pair<List<String>, Regex?> = emptyList<String>() to null
 
     /** Repère les expressions à garder, pour que les règles de sens ne les touchent pas. */

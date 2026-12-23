@@ -64,6 +64,10 @@ class LogicTest {
         assertEquals(null, ok("\"You're late,\" Sasuke said.", "— Tu es en retard, dit Sasuke."))       // tirets de dialogue
         assertEquals("Il partit.", ok("He left.", "— Il partit."))                                          // tiret en tête réparé
         assertEquals(null, ok("\"You're late,\" Sasuke said.", "« Tu es en retard », dit-il."))            // nom perdu
+        val t = com.thousandlabs.ohara.translate.Fidelity
+        assertEquals(null, t.check("He threw a Rasengan at him.", "Il lui lança un orbe tourbillonnant.", listOf("Rasengan")))
+        assertEquals("Il lui lança un Rasengan.", t.check("He threw a Rasengan at him.", "Il lui lança un Rasengan.", listOf("Rasengan")))
+        assertTrue(com.thousandlabs.ohara.translate.Slang.VO.isNotEmpty())
         assertEquals(null, ok("He counted 12 guards.", "Il compta 13 gardes."))
         assertEquals("Il en compta 1 200.", ok("He counted 1,200.", "Il en compta 1 200."))
         assertEquals(null, ok("He left.", "Il partit (à regret)."))

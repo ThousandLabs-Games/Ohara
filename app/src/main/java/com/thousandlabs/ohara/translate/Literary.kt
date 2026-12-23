@@ -38,7 +38,7 @@ object Literary {
     /** Consigne personnelle ajoutée à la traduction (« tutoiement entre tous les ninjas », « garde les insultes crues »…). */
     var wishes: String get() = Prefs.getString("tr_lit_wishes", ""); set(v) = Prefs.putString("tr_lit_wishes", v)
 
-    fun signature(): String = "|lit2" + (if (careful) "s" else "") + wishes.trim().let { if (it.isEmpty()) "" else "." + it.hashCode().toString(36) }
+    fun signature(): String = "|lit3" + (if (careful) "s" else "") + wishes.trim().let { if (it.isEmpty()) "" else "." + it.hashCode().toString(36) }
 
     @Volatile private var pausedUntil = 0L
     @Volatile private var limits = 0
@@ -129,7 +129,7 @@ object Literary {
     private fun rules(joined: String): String = buildString {
         append("Tu es un traducteur littéraire : tu traduis des fanfictions de l'anglais vers le français. ")
         append("Le résultat doit se lire comme un roman écrit directement en français, jamais comme une traduction.\n")
-        append("- Rends le sens, le ton et le rythme, pas les mots : idiomes, ironie, sous-entendus, jeux de mots et injures ont leur équivalent français, au même niveau de langue.\n")
+        append("- Rends le sens, le ton et le rythme, pas les mots : idiomes courants, ironie, sous-entendus et injures ont leur équivalent français, au même niveau de langue.\n")
         append("- Dialogues naturels. Choisis « tu » ou « vous » d'après la relation entre les personnages et garde ce choix d'un paragraphe à l'autre.\n")
         append("- Récit au passé simple et à l'imparfait quand l'anglais est au passé ; au présent quand il est au présent. Accorde le genre des personnages d'après le contexte.\n")
         append("- Évite les calques : trop d'adverbes en -ment, participes présents en chaîne, « il pouvait sentir », possessifs devant les parties du corps.\n")
@@ -137,13 +137,17 @@ object Literary {
         append("- Mise en page intouchable : un paragraphe reste un paragraphe. Garde les guillemets là où l'original en met, au même nombre ; ne les remplace jamais par des tirets de dialogue. N'ajoute ni tiret, ni étoile, ni puce, ni retour à la ligne, ni symbole. Ce qui est EN CAPITALES reste en capitales.\n")
         append("- Noms propres et nombres : exactement ceux de l'original, écrits de la même façon (un nombre en lettres reste en lettres).\n")
         append("- Garde les repères ⟦ ⟧ et ⟪ ⟫ exactement autour des mots français qui correspondent, même nombre et même ordre d'ouverture que dans l'original.\n")
-        if (Slang.keepOriginal) append("- Laisse l'argot d'internet et les mèmes en anglais dans la phrase française.\n")
-        else append("- Argot d'internet et mèmes : trouve ce que dirait un jeune francophone.\n")
-        val low = joined.lowercase()
-        val names = Names.active().filter { it.length > 2 && joined.contains(it) }.take(90)
-        if (names.isNotEmpty()) append("- Noms à laisser tels quels : ").append(names.joinToString(", ")).append(".\n")
-        val terms = Names.activeTerms().entries.filter { low.contains(it.key.lowercase()) }.take(60)
-        if (terms.isNotEmpty()) append("- Termes imposés : ").append(terms.joinToString(" ; ") { "${it.key} = ${it.value}" }).append(".\n")
+        // les listes de l'appli : mêmes règles que la traduction ordinaire
+        val found = Names.found(joined)
+        append("- Ne traduis jamais les noms de personnages, de lieux, d'organisations, d'objets ni de techniques, même s'ils ont un sens en anglais ou en japonais : ")
+        append("ils restent écrits exactement comme dans l'original (Rasengan, Gomu Gomu no Pistol, One For All, Drum Island).")
+        if (found.keep.isNotEmpty()) append(" Dans ce passage, à garder tels quels : ").append(found.keep.take(120).joinToString(", ")).append('.')
+        append('\n')
+        if (found.terms.isNotEmpty()) append("- Seules exceptions, termes officiels français imposés : ").append(found.terms.entries.take(80).joinToString(" ; ") { "${it.key} = ${it.value}" }).append(".\n")
+        append("- Argot d'internet et mèmes : laisse-les en anglais au milieu de la phrase française, sans équivalent, sans guillemets ajoutés, sans explication.")
+        val slang = Slang.found(joined)
+        if (slang.isNotEmpty()) append(" Dans ce passage : ").append(slang.take(60).joinToString(", ")).append('.')
+        append('\n')
         if (wishes.isNotBlank()) append("- Souhaits du lecteur : ").append(wishes.trim().take(500)).append('\n')
         append("Tu reçois un objet JSON : « avant » (fin du passage précédent, déjà traduite, pour le contexte seulement) et « textes » (paragraphes numérotés qui se suivent). ")
         append("Rends un tableau JSON avec, pour chaque numéro i, sa traduction t.")

@@ -421,12 +421,11 @@ object Translate {
         if (miss.isEmpty() || !Literary.available) return out
         val parts = miss.map { Marks.parts(listOf(list[it])).first() }
         val r = Literary.translate(parts.map { it.send }, before)
-        val names = Names.strict().filter { n -> miss.any { list[it].contains(n) } }
         withContext(Dispatchers.IO) {
             miss.forEachIndexed { k, i ->
                 val raw = r.getOrNull(k)?.trim().orEmpty()
                 if (raw.isEmpty()) return@forEachIndexed          // pas de réponse : redemandé plus tard
-                val t = if (good(parts[k].send, raw)) Fidelity.check(parts[k].send, raw, names) else null
+                val t = if (good(parts[k].send, raw)) Fidelity.check(parts[k].send, raw, Names.found(list[i]).keep.toList()) else null
                 if (t == null) { DiskMemo.put(sig + "\u0000" + list[i], REFUSED); return@forEachIndexed }
                 val fr = Typo.french(Marks.Work(parts[k], t).render())
                 out[i] = fr

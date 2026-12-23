@@ -409,11 +409,20 @@ object Names {
         return all.toList()
     }
 
-    /** Noms propres qui doivent rester tels quels dans une traduction, sans ceux qui ont un équivalent français officiel. */
-    fun strict(): List<String> {
-        if (!enabled) return emptyList()
-        val terms = activeTerms().keys
-        return (FANDOMS.filter { it.enabled }.flatMap { it.names } + userNames).distinct().filter { it.length > 2 && it.first().isUpperCase() && it !in terms }
+    /** Ce que [s] contient des listes de l'appli : à garder tel quel, et termes à remplacer par leur équivalent officiel. */
+    class Found(val keep: Set<String>, val terms: Map<String, String>)
+
+    /** Exactement la même reconnaissance que la traduction ordinaire : personnages, lieux, techniques (listes et formes), argot gardé, vos noms. */
+    fun found(s: String): Found {
+        val c = compiled()
+        val rx = c.rx ?: return Found(emptySet(), emptyMap())
+        val keep = LinkedHashSet<String>(); val terms = LinkedHashMap<String, String>()
+        for (m in rx.findAll(Marks.strip(s))) {
+            val base = m.groupValues[1]
+            val fr = c.terms[base] ?: c.terms[base.replaceFirstChar { it.lowercaseChar() }]
+            if (fr != null) terms[base] = fr else keep += m.value
+        }
+        return Found(keep, terms)
     }
 
     /** Termes remplacés par leur équivalent français (vide si l'option est coupée). */
