@@ -406,9 +406,26 @@ object BrowserHolder {
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
+    private val ACTIVE = Regex("<\\s*/?\\s*(script|iframe|object|embed|form|base|meta|link|svg|math)\\b|\\son[a-z]+\\s*=|javascript\\s*:|data\\s*:\\s*text/html", RegexOption.IGNORE_CASE)
+
+    /** Fichier .ohara reçu : le texte et sa mise en page sont gardés, tout ce qui pourrait s'exécuter est retiré. */
+    private fun noScript(html: String): String {
+        if (!ACTIVE.containsMatchIn(html) && "&#" !in html) return html
+        val d = org.jsoup.Jsoup.parseBodyFragment(html)
+        d.outputSettings().prettyPrint(false)
+        d.select("script,iframe,frame,object,embed,form,base,meta,link,svg,math").remove()
+        d.allElements.forEach { e ->
+            e.attributes().asList().map { it.key }.filter { k ->
+                k.startsWith("on", true) || (k.lowercase() in setOf("href", "src", "action", "formaction") &&
+                    e.attr(k).filter { !it.isWhitespace() && it.code > 31 }.lowercase().let { it.startsWith("javascript:") || it.startsWith("vbscript:") || it.startsWith("data:text") })
+            }.forEach { e.removeAttr(it) }
+        }
+        return d.body().html()
+    }
+
     fun offlineHtml(ficId: String, idx: Int): String? {
         val f = Library.get(ficId) ?: return null
-        val raw = Library.readChapter(ficId, idx) ?: return null
+        val raw = (Library.readChapter(ficId, idx) ?: return null).let { if (f.site == Site.LOCAL) noScript(it) else it }
         val total = maxOf(f.totalChapters, idx + 1)
         val title = f.chapters.getOrNull(idx)?.title ?: "Chapitre ${idx + 1}"
         val prev = (idx - 1 downTo 0).firstOrNull { Library.hasChapter(ficId, it) }
@@ -593,6 +610,16 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    /** Domaine de base d'une adresse (www.fanfiction.net et m.fanfiction.net : fanfiction.net). */
+    private fun baseHost(u: String?): String? =
+        u?.let { runCatching { android.net.Uri.parse(it).host }.getOrNull() }?.lowercase()?.split('.')?.takeLast(2)?.joinToString(".")
+
+    /** Une page ne peut parler que de son propre site : elle ne doit pas pouvoir écrire dans la progression ou les chapitres d'un autre. */
+    private fun sameSite(href: String, t: Tab): Boolean {
+        val h = baseHost(href) ?: return false
+        return h == baseHost(t.pageUrl) || h == baseHost(t.url)
+    }
+
     fun webFor(t: Tab, context: Context): WebView {
         t.web?.let { return it }
         val w = WebView(context)
@@ -623,7 +650,7 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
         w.addJavascriptInterface(object {
             /** L'adresse vient de la page elle-même : elle suit les sites qui changent de chapitre sans recharger (WebNovel). */
             private fun pageAddress(href: String): String? =
-                href.takeIf { it.startsWith("http") } ?: t.pageUrl
+                if (href.startsWith("http")) href.takeIf { sameSite(it, t) } else t.pageUrl
             @JavascriptInterface fun report(href: String, key: String, words: Int, fraction: Float, moved: Boolean, meta: String) {
                 if (t.private) return
                 val u = pageAddress(href) ?: return
@@ -640,7 +667,7 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
         }, "OharaRead")
         w.addJavascriptInterface(object {
             @JavascriptInterface fun save(href: String, pos: String) {
-                if (t.private || !href.startsWith("http")) return
+                if (t.private || !href.startsWith("http") || !sameSite(href, t)) return
                 main.post { ScrollMemory.put(href, pos) }
             }
         }, "OharaPos")
