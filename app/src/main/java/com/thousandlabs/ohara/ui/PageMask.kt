@@ -72,7 +72,7 @@ function match(n,p){p=norm(p);if(!p||!fits(n,p))return false;if(n.indexOf(p)>=0)
 if(n.length<p.length*0.6||n.length>p.length*1.8)return false;var pw=words(p).filter(function(w,i,a){return a.indexOf(w)===i;});if(pw.length<4)return false;
 var set={};words(n).forEach(function(w){set[w]=1;});var c=0;pw.forEach(function(w){if(set[w])c++;});return c>=Math.max(4,Math.ceil(pw.length*0.8));}
 var AN=/^\s*(a\/n|an:|a\.n\.|author'?s'? notes?|note de l'auteur)\b/i;
-function root(c){if(!c.sel)return document.body;var best=null,len=0;document.querySelectorAll(c.sel).forEach(function(e){var l=(e.innerText||'').length;if(l>len){len=l;best=e;}});return best||document.body;}
+function root(c){var o=window.__ohCur&&window.__ohCur();if(o)return o;if(!c.sel)return document.body;var best=null,len=0;document.querySelectorAll(c.sel).forEach(function(e){var l=(e.innerText||'').length;if(l>len){len=l;best=e;}});return best||document.body;}
 function cands(r){return [r].concat(Array.prototype.slice.call(r.querySelectorAll('p,li,blockquote,center,h2,h3,h4,td,div'))).filter(function(e){return !e.closest('[data-oh-m]')&&(e.textContent||'').trim().length>0;});}
 function leaf(e){return !e.querySelector('p,li,blockquote,div,td,center');}
 function marker(e){if(!window.__ohMaskCfg.marker)return;var m=document.createElement('div');m.className='oh-mk';m.textContent='Passage masqué — touchez pour l\'afficher';

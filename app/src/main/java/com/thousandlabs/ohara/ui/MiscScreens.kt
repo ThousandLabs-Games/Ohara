@@ -120,6 +120,7 @@ private val GUIDE = listOf(
     "Lire en plein écran" to "Quand vous descendez dans une page, les barres d'Ohara et la bande du téléphone (heure, réseau, batterie) disparaissent : le chapitre prend tout l'écran. Remontez un peu pour tout faire revenir, ou glissez le doigt depuis le bord du haut pour voir l'heure un instant. Réglages › Lecture › « Plein écran en lisant » pour désactiver.",
     "Passer au chapitre suivant en glissant" to "Arrivé tout en bas d'un chapitre, continuez à faire défiler vers le bas et gardez le doigt sur l'écran : une jauge se remplit en une seconde, puis le chapitre suivant s'ouvre. Tout en haut, continuez vers le haut pour revenir au chapitre précédent. Lâchez avant la fin de la jauge pour annuler. Fonctionne sur FanFiction.net, SpaceBattles, WebNovel et dans les chapitres téléchargés ; Réglages › Lecture pour le couper.",
     "Changer de thème" to "Réglages › Apparence › « Thèmes » : dix thèmes complets, cinq clairs (Ohara, Stèle, Parchemin, Corail, Lagon) et cinq sombres (Nuit, Sous-bois, Aurore, Or, Encre au fond noir). Touchez une carte : le fond, les cartes, les textes et les boutons changent aussitôt. « Suivre le mode sombre du téléphone » passe tout seul au thème de nuit de votre choix. Le mode lecture garde son propre thème, réglé dans « Affichage de lecture ».",
+    "Changer le style des fics importées" to "Ouvrez un chapitre, puis menu › « Style de page » : FanFiction.net, WebNovel ou SpaceBattles. Le choix vaut pour toutes les fics importées, sauf si vous activez « Seulement pour cette fic ». Le style général se règle aussi dans Réglages › Lecture. En style WebNovel, touchez le texte pour régler la taille, la police et le fond ou ouvrir le sommaire ; après six chapitres enchaînés, un bouton ouvre la suite sur une nouvelle page. Le mode lecture, s'il est actif, remplace le style.",
     "Mode lecture" to "Menu › « Mode lecture » : la page ne garde que le texte du chapitre, avec des boutons Précédent et Suivant. Menu › « Affichage de lecture » pour choisir le thème (clair, sépia, sombre, noir), la police, la taille, l'interligne, les marges et le texte justifié. Il peut s'appliquer à tous les chapitres d'office (Réglages › Lecture). La traduction et le masquage continuent de fonctionner.",
     "La bibliothèque se remplit toute seule" to "Lisez une fic dans le navigateur : dès que vous en avez lu 10 000 mots (réglable), elle entre dans la bibliothèque, étagère « En cours ». Un chapitre compte comme lu quand vous en avez parcouru 60 %. Sous la barre d'adresse, une ligne indique où vous en êtes. Pour l'ajouter tout de suite : menu › « Ajouter à la bibliothèque ».",
     "Reprendre là où vous vous êtes arrêté" to "Dans la bibliothèque, ou dans « Reprendre la lecture » sur la page d'accueil, touchez une fic : elle s'ouvre exactement à la dernière page lue. Le bouton « i » ouvre sa fiche (étagères, note, commentaire, personnages, chapitres, exports).",
@@ -184,6 +185,12 @@ fun GuideScreen() {
 // ---------- Nouveautés de l'appli ----------
 
 private val VERSIONS = listOf(
+    "Trois styles de page — 24 décembre 2026" to listOf(
+        "Vos fics importées peuvent s'afficher façon FanFiction.net, WebNovel ou SpaceBattles : menu › « Style de page ». Le texte et votre place ne changent pas.",
+        "WebNovel : couverture, résumé et sommaire au début, chapitres qui s'enchaînent en descendant, réglages du texte en touchant la page.",
+        "SpaceBattles : un message par chapitre, avec la liste des threadmarks.",
+        "FanFiction.net : liste déroulante pour aller directement à un chapitre."
+    ),
     "Lecture sans tremblement — 24 décembre 2026" to listOf(
         "Corrigé : la page tremblait quand les barres apparaissaient ou disparaissaient. Elle ne bouge plus du tout, les barres glissent par-dessus."
     ),

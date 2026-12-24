@@ -82,12 +82,12 @@ function H(){return Math.max(document.documentElement.scrollHeight,document.body
 function room(){return Math.max(1,H()-window.innerHeight);}
 function top(e){return e.getBoundingClientRect().top+window.scrollY;}
 /* Bloc de texte en haut de l'écran (une page peut en enchaîner plusieurs : WebNovel, mode Reader de SpaceBattles). */
-function current(){var l=units();if(!l.length)return null;var y=window.innerHeight*0.25,best=l[0];
+function current(){var o=window.__ohCur&&window.__ohCur();if(o)return o;var l=units();if(!l.length)return null;var y=window.innerHeight*0.25,best=l[0];
 for(var i=0;i<l.length;i++){var r=l[i].getBoundingClientRect();if(r.top<=y){best=l[i];if(r.bottom>=y)break;}}return best;}
 /* Paragraphes du texte : le plus précis pour retrouver l'endroit, même si la taille du texte a changé. */
 function paras(u){var l=u.querySelectorAll('p');if(l.length<3)l=u.children;return l;}
 function measure(){var y=window.scrollY,p={y:y/room(),e:window.innerHeight+y>=H()-8};var u=current();
-if(u&&u.offsetHeight>0){p.f=(y-top(u))/u.offsetHeight;p.k=key(u);var l=paras(u);
+if(u&&u.offsetHeight>0){p.f=(y-top(u))/u.offsetHeight;/* chapitres enchaînés : la part de la page entière ne veut rien dire */if(window.__ohCur)p.y=p.f=Math.max(0,Math.min(1,p.f));p.k=key(u);var l=paras(u);
 for(var i=0;i<l.length;i++){var r=l[i].getBoundingClientRect();if(r.bottom>0){p.n=l.length;p.i=i;p.g=r.height>0?Math.max(0,-r.top/r.height):0;break;}}}return p;}
 function target(p){if(!p)return null;if(p.e)return room();
 if(p.f!=null&&p.f>=0&&p.f<=1){var l=units(),u=null;if(p.k){for(var i=0;i<l.length;i++){if(key(l[i])===p.k){u=l[i];break;}}}if(!u)u=l[0];

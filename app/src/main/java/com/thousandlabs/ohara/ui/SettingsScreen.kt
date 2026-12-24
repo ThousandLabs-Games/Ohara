@@ -210,6 +210,7 @@ fun AppIcon(bg: Int, size: Int = 64) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReadingSection() {
     SectionTitle("Pendant la lecture")
@@ -219,6 +220,13 @@ private fun ReadingSection() {
     NightFilterSettings()
     SectionTitle("Mode lecture")
     SwitchRow("Toujours ouvrir les chapitres en mode lecture", "Seulement le texte, avec votre police, votre taille et votre thème. Réglez l'affichage depuis le menu du navigateur, en mode lecture", PageTools.autoReader) { PageTools.autoReader = it }
+    SectionTitle("Style des fics importées")
+    var pageStyle by remember { mutableStateOf(BrowserHolder.pageStyleDefault) }
+    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PageStyles.Style.entries.forEach { s -> FilterChip(pageStyle == s, { pageStyle = s; BrowserHolder.pageStyleDefault = s }, { Text(s.label) }) }
+    }
+    Text(pageStyle.sub + ". Pour une seule fic : ouvrez un chapitre, puis menu › « Style de page ».",
+        Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     SectionTitle("Autres fonctions des pages")
     listOf(SiteRules.Feature.MASK, SiteRules.Feature.SELECT, SiteRules.Feature.SEARCH, SiteRules.Feature.LINKS).forEach { f ->
         SwitchRow(f.label, f.sub, f.global) { f.global = it }

@@ -126,6 +126,47 @@ fun SheetRow(icon: ImageVector, label: String, sub: String? = null, onClick: () 
     }
 }
 
+/** Style des pages d'une fic importée : FanFiction.net, WebNovel ou SpaceBattles. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PageStyleSheet(t: Tab, onClose: () -> Unit) {
+    val h = BrowserHolder
+    val id = h.ficInfo(t.url)?.ficId ?: return
+    var style by remember { mutableStateOf(h.pageStyle(id)) }
+    var only by remember { mutableStateOf(h.hasOwnPageStyle(id)) }
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Text("Style de page", style = MaterialTheme.typography.titleMedium)
+            Text("Le texte et votre place dans le chapitre ne changent pas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            PageStyles.Style.entries.forEach { s ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { style = s; h.setPageStyle(t, id, s, only) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(style == s, null)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(s.label, style = MaterialTheme.typography.bodyLarge)
+                        Text(s.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Seulement pour cette fic")
+                    Text(if (only) "Les autres fics gardent le style général" else "Le choix vaut pour toutes vos fics importées", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(only, { on ->
+                    only = on
+                    // coupé : cette fic reprend le style général
+                    if (!on) style = h.pageStyleDefault
+                    h.setPageStyle(t, id, style, on)
+                })
+            }
+            if (PageTools.autoReader) Text("Les chapitres s'ouvrent d'office en mode lecture (Réglages › Lecture) : il remplace le style choisi ici.",
+                Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
 /** Réglages d'affichage du mode lecture, appliqués tout de suite à la page. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable

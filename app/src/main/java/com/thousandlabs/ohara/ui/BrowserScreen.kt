@@ -423,10 +423,34 @@ object BrowserHolder {
         return d.body().html()
     }
 
-    fun offlineHtml(ficId: String, idx: Int): String? {
+    /** Style des pages d'une fic importée : celui choisi pour elle, sinon le style général. */
+    fun pageStyle(ficId: String): PageStyles.Style =
+        PageStyles.Style.of(Prefs.getString("page_style_$ficId", "")) ?: pageStyleDefault
+    var pageStyleDefault: PageStyles.Style
+        get() = PageStyles.Style.of(Prefs.getString("page_style", "")) ?: PageStyles.Style.FFN
+        set(v) = Prefs.putString("page_style", v.code)
+    fun hasOwnPageStyle(ficId: String) = Prefs.getString("page_style_$ficId", "").isNotEmpty()
+
+    /** Change le style (d'une seule fic, ou de toutes) et redessine le chapitre ouvert, à la même place. */
+    fun setPageStyle(t: Tab, ficId: String, style: PageStyles.Style, onlyThis: Boolean) {
+        if (onlyThis) Prefs.putString("page_style_$ficId", style.code)
+        else { Prefs.remove("page_style_$ficId"); pageStyleDefault = style }
+        t.readerMode = false
+        t.web?.reload()
+    }
+
+    /** Page d'une fic importée ; `part` : le chapitre seul, ajouté à la suite du précédent (style WebNovel). */
+    fun offlineHtml(ficId: String, idx: Int, part: Boolean = false): String? {
         val f = Library.get(ficId) ?: return null
         val raw = (Library.readChapter(ficId, idx) ?: return null).let { if (f.site == Site.LOCAL) noScript(it) else it }
         val total = maxOf(f.totalChapters, idx + 1)
+        val page = if (f.site != Site.LOCAL) null else PageStyles.Page(f, idx, raw, (0 until total).filter { Library.hasChapter(ficId, it) },
+            "https://$OFFLINE_HOST/$ficId", if (com.thousandlabs.ohara.data.Covers.has(f)) "https://$OFFLINE_HOST/$ficId/couverture?v=${f.coverVersion}" else null)
+        if (page != null) {
+            if (part) return PageStyles.webNovelPart(page)
+            val style = pageStyle(ficId)
+            if (style != PageStyles.Style.FFN) return PageStyles.render(style, page)
+        }
         val title = f.chapters.getOrNull(idx)?.title ?: "Chapitre ${idx + 1}"
         val prev = (idx - 1 downTo 0).firstOrNull { Library.hasChapter(ficId, it) }
         val next = (idx + 1 until total + 1).firstOrNull { Library.hasChapter(ficId, it) }
@@ -441,7 +465,7 @@ object BrowserHolder {
             "p{margin:0 0 .9em} nav{display:flex;justify-content:space-between;align-items:center;margin:18px 0;font-size:15px}" +
             "nav a{text-decoration:none;color:#1a5fb4;padding:8px 4px} nav .off{color:#aaa;padding:8px 4px} img{max-width:100%}" +
             "</style></head><body><div class=\"bandeau\">" + (if (f.site == Site.LOCAL) localMeta(f) else "Chapitre gardé sur le téléphone · lisible sans connexion") + "</div>" +
-            "<h1>${esc(f.title)}</h1><h2>${esc(title)}</h2>$nav<div id=\"storytext\" class=\"storytext\">$raw</div>$nav</body></html>"
+            "<h1>${esc(f.title)}</h1><h2>${esc(title)}</h2>${page?.let { PageStyles.select(it) } ?: ""}$nav<div id=\"storytext\" class=\"storytext\">$raw</div>$nav</body></html>"
     }
 
     /** En-tête d'une fic importée, présenté comme sur FanFiction.net. */
@@ -754,7 +778,12 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
                 // fic importée : ses chapitres sont servis comme une vraie page (rechargement, retour, mode lecture, glissement…)
                 if (request.url.host == OFFLINE_HOST && request.url.pathSegments.firstOrNull()?.startsWith("loc:") == true) {
                     val p = request.url.pathSegments
-                    val html = p.getOrNull(1)?.toIntOrNull()?.let { offlineHtml(p[0], it) } ?: "<!DOCTYPE html><html><body><p>Chapitre introuvable.</p></body></html>"
+                    if (p.getOrNull(1) == "couverture") {
+                        val img = com.thousandlabs.ohara.data.Covers.file(p[0])
+                        return if (Library.get(p[0]) != null && img.exists()) WebResourceResponse("image/jpeg", null, img.inputStream()) else AdBlocker.emptyResponse()
+                    }
+                    val part = request.url.getQueryParameter("part") == "1"
+                    val html = p.getOrNull(1)?.toIntOrNull()?.let { offlineHtml(p[0], it, part) } ?: "<!DOCTYPE html><html><body><p>Chapitre introuvable.</p></body></html>"
                     return WebResourceResponse("text/html", "utf-8", java.io.ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)))
                 }
                 if (request.isForMainFrame) return null
@@ -929,17 +958,19 @@ fun BrowserHome() {
     }
     var bookmarkDialog by remember { mutableStateOf(false) }
     var readerStyle by remember { mutableStateOf(false) }
+    var pageStyle by remember { mutableStateOf(false) }
     var claudeFic by remember { mutableStateOf<String?>(null) }
     var ideaFic by remember { mutableStateOf<String?>(null) }
     var maskedSheet by remember { mutableStateOf(false) }
     var siteSheet by remember { mutableStateOf(false) }
-    if (menu) BrowserMenu(t, context, onBookmark = { bookmarkDialog = true }, onReaderStyle = { readerStyle = true }, onClaude = { claudeFic = it }, onIdea = { ideaFic = it }, onMasked = { maskedSheet = true }, onSite = { siteSheet = true }) { menu = false }
+    if (menu) BrowserMenu(t, context, onBookmark = { bookmarkDialog = true }, onReaderStyle = { readerStyle = true }, onPageStyle = { pageStyle = true }, onClaude = { claudeFic = it }, onIdea = { ideaFic = it }, onMasked = { maskedSheet = true }, onSite = { siteSheet = true }) { menu = false }
     if (maskedSheet) MaskedSheet(t) { maskedSheet = false }
     if (siteSheet) SiteSheet(t) { siteSheet = false }
     claudeFic?.let { id -> Library.get(id)?.let { f -> ClaudeSheet(f) { claudeFic = null } } ?: run { claudeFic = null } }
     ideaFic?.let { id -> Library.get(id)?.let { f -> IdeaDialog(f) { ideaFic = null } } ?: run { ideaFic = null } }
     if (bookmarkDialog) BookmarkDialog(t.title.ifBlank { t.url }, t.url) { bookmarkDialog = false }
     if (readerStyle) ReaderStyleSheet(t) { readerStyle = false }
+    if (pageStyle) PageStyleSheet(t) { pageStyle = false }
     h.linkMenu?.let { link -> LinkMenu(link, context) { h.linkMenu = null } }
 }
 
@@ -1338,7 +1369,7 @@ object MenuLayout {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun BrowserMenu(t: Tab, context: Context, onBookmark: () -> Unit, onReaderStyle: () -> Unit, onClaude: (String) -> Unit, onIdea: (String) -> Unit, onMasked: () -> Unit, onSite: () -> Unit, onClose: () -> Unit) {
+private fun BrowserMenu(t: Tab, context: Context, onBookmark: () -> Unit, onReaderStyle: () -> Unit, onPageStyle: () -> Unit, onClaude: (String) -> Unit, onIdea: (String) -> Unit, onMasked: () -> Unit, onSite: () -> Unit, onClose: () -> Unit) {
     val h = BrowserHolder
     val info = h.ficInfo(t.url)
     val inLib = info != null && Library.contains(info.ficId)
@@ -1373,6 +1404,7 @@ private fun BrowserMenu(t: Tab, context: Context, onBookmark: () -> Unit, onRead
             onClose(); h.toggleReader(t)
         },
         MenuItem("readerstyle", Icons.Outlined.TextFields, "Affichage de lecture", shown = t.readerMode) { onClose(); onReaderStyle() },
+        MenuItem("pagestyle", Icons.Outlined.Palette, "Style de page", shown = inLib && isLocalPage(t.url)) { onClose(); onPageStyle() },
         MenuItem("history", Icons.Outlined.History, "Historique") { onClose(); Nav.push(Screen.HistoryScreen) },
         MenuItem("translate", Icons.Outlined.Translate, "Traduire", active = Translate.enabled, enabled = !t.isStart) {
             onClose(); Translate.enabled = !Translate.enabled

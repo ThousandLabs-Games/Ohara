@@ -91,7 +91,7 @@ object ReadTracker {
             ?: ".p-body-pageContent,.block-body"
         Site.WN -> ".cha-words,.cha-content,.chapter_content,.chapter-content,#chapter-content,[class*=chapter-content],[class*=cha-paragraph]"
         Site.OTHER -> "article,#chapter-content,.chapter-content,.entry-content,main"
-        Site.LOCAL -> "#storytext"
+        Site.LOCAL -> "#storytext,.storytext"
     }
 
     fun script(info: LinkInfo): String {
@@ -100,7 +100,7 @@ object ReadTracker {
 if(window.__ohRead)return;window.__ohRead=1;var SEL=$sel,sent={},metaHref='',lastY=null,lastHref='';
 /* Blocs de texte de la page : un seul d'habitude, plusieurs quand le site enchaîne les chapitres (WebNovel, mode Reader de SpaceBattles). */
 function units(){var l=[];try{document.querySelectorAll(SEL).forEach(function(e){if((e.innerText||'').length<400)return;for(var i=0;i<l.length;i++){if(l[i].contains(e))return;}l.push(e);});}catch(x){}return l;}
-function main(){var l=units();if(!l.length){var ps=document.querySelectorAll('p');var tot=0;ps.forEach(function(p){tot+=(p.innerText||'').length});return tot<1500?null:document.body;}
+function main(){var o=window.__ohCur&&window.__ohCur();if(o)return o;var l=units();if(!l.length){var ps=document.querySelectorAll('p');var tot=0;ps.forEach(function(p){tot+=(p.innerText||'').length});return tot<1500?null:document.body;}
 if(l.length==1)return l[0];var mid=window.innerHeight*0.6,best=l[0];for(var i=0;i<l.length;i++){var r=l[i].getBoundingClientRect();if(r.top<=mid){best=l[i];if(r.bottom>=mid)break;}}return best;}
 /* Identifiant du chapitre affiché, quand la page en contient plusieurs (message SpaceBattles, chapitre WebNovel). */
 function key(e){var x=e,n=0,m;while(x&&x.nodeType==1&&n<10){var a=x.getAttribute('data-cid')||x.getAttribute('data-chapter-id')||x.getAttribute('data-chapterid');if(a&&/^\d{6,}$/.test(a))return a;

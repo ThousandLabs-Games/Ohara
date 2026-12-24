@@ -19,6 +19,7 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 | Favoris, menu d'un lien, style du mode lecture, réglages d'un site | `ui/BrowserSheets.kt` |
 | Données des favoris et de l'historique | `data/Bookmarks.kt`, `data/History.kt` ; écran : `ui/HistoryScreen.kt` |
 | Glissement entre chapitres, mode lecture (script des pages) | `ui/PageTools.kt` |
+| Styles de page des fics importées (WebNovel, SpaceBattles) | `ui/PageStyles.kt` ; style FanFiction.net, choix et chargement : `ui/BrowserScreen.kt` › `offlineHtml`, `pageStyle` ; fenêtre : `ui/BrowserSheets.kt` › `PageStyleSheet` |
 | Reprise à l'endroit exact d'un chapitre | `ui/ScrollMemory.kt` |
 | Défilement automatique, filtre de nuit | `ui/AutoScroll.kt`, `ui/NightFilter.kt` |
 | Recherche tactile (appui long sur un mot) | `ui/TouchSearch.kt` |
@@ -91,11 +92,13 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 - **Découpage des paragraphes** : tout changement dans `PageTranslator.JS` (`unitsOf`, `marked`) se reporte dans `Ahead.units`, sinon la traduction à l'avance ne sert plus.
 - **Clé Gemini** : `gemini_key` reste dans `Backup.LOCAL_KEYS`.
 
+- **Style WebNovel** : plusieurs chapitres dans la même page. `window.__ohCur` donne le chapitre en cours ; un script qui cherche « le » texte doit l'utiliser, sinon il se trompe de chapitre.
+
 ## Fics importées (`.ohara`)
 
 Une archive ZIP : `ohara.json` (avec `"app": "Ohara"`), `fics.json` (liste de fiches) et `chapitres/loc_<sid>/<index>.html`.
 
-- Les clés de `fics.json` sont celles de `Fic.toJson` et `ChapterInfo.toJson` dans `data/Models.kt` (chapitre : `t` titre, `u` adresse, `w` mots).
+- Les clés de `fics.json` sont celles de `Fic.toJson` et `ChapterInfo.toJson` dans `data/Models.kt` (chapitre : `t` titre, `u` adresse, `w` mots, `d` date en millisecondes, affichée par le style SpaceBattles).
 - Les index partent de 0. Adresse d'un chapitre : `https://hors-ligne.ohara/loc:<sid>/<index>`.
 - Fichier partiel : `"from"` est l'index du premier chapitre fourni ; `chapters` ne liste que ceux du fichier.
 - Dans un fichier partiel, le total de mots est recalculé à partir des `w` des chapitres : ne pas les oublier.
