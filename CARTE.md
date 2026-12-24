@@ -73,7 +73,7 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 
 ## Pièges connus
 
-- **Barres du navigateur** : quand elles apparaissent ou disparaissent, la page change de hauteur et défile seule. Ces mouvements sont ignorés dans `BrowserHolder`, sinon les barres clignotent en bas d'un chapitre.
+- **Barres du navigateur** : pendant la lecture elles sont posées par-dessus la page, dont la taille ne change jamais (`BrowserHome`). Ne pas la redimensionner à leur apparition : elle tremble. Les marges du haut et du bas de la page viennent de `BrowserHolder.setPagePadding`.
 - **WebNovel** change de chapitre sans recharger la page : tout ce qui dépend du chapitre doit aussi suivre `doUpdateVisitedHistory`.
 - **WebNovel** refuse les requêtes directes : passer par `net/ApiBrowser.kt`.
 - **Cloudflare** ajoute un script « challenge-platform » à des pages normales : sa seule présence ne prouve pas une vérification (`net/Http.kt` › `isChallengeHtml`).
