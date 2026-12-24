@@ -45,6 +45,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -524,7 +529,25 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
     fun ficInfo(url: String): LinkInfo? = if (url.isBlank()) null else Sources.resolve(url)?.second
 
     /** Scripts de la page : masquage, sélection, suivi de lecture, traduction. */
+    private var pagePadTop = 0
+    private var pagePadBottom = 0
+
+    /** Place laissée aux barres en haut et en bas de la page, en pixels de l'écran. */
+    fun setPagePadding(t: Tab, top: Int, bottom: Int) {
+        pagePadTop = top; pagePadBottom = bottom
+        t.web?.let { applyPagePadding(it) }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyPagePadding(w: WebView) {
+        val s = w.scale.takeIf { it > 0f } ?: w.resources.displayMetrics.density
+        val a = kotlin.math.ceil(pagePadTop / s).toInt(); val b = kotlin.math.ceil(pagePadBottom / s).toInt()
+        w.evaluateJavascript("(function(){var d=document.documentElement;if(!d||!d.style)return;function p(k,v){if(v)d.style.setProperty(k,v+'px','important');else d.style.removeProperty(k);}" +
+            "p('padding-top',$a);p('padding-bottom',$b);p('scroll-padding-top',$a);})()", null)
+    }
+
     fun pageScripts(w: WebView, u: String, t: Tab) {
+        applyPagePadding(w)
         val info = ficInfo(u)
         val chapter = PageTools.isChapter(info, u)
         val cfg = PageMask.config(info)
@@ -635,13 +658,19 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
             }
         }, "OharaSel")
         PageTranslator.attach(w)
+        // la bande du téléphone va et vient en plein écran : la page ne doit pas se réajuster à chaque fois
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(w) { v, insets ->
+            val none = androidx.core.graphics.Insets.NONE
+            androidx.core.view.ViewCompat.onApplyWindowInsets(v, androidx.core.view.WindowInsetsCompat.Builder(insets)
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars(), none)
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout(), none).build())
+        }
         var lastToggle = 0L
         var acc = 0
         w.setOnScrollChangeListener { v, _, y, _, oldY ->
             if (t !== tab || !SiteRules.on(SiteRules.Feature.BARS, t.url)) { if (!barsVisible) barsVisible = true; return@setOnScrollChangeListener }
             val now = android.os.SystemClock.uptimeMillis()
-            // Quand les barres apparaissent ou disparaissent, la page change de hauteur et défile d'elle-même :
-            // ces mouvements-là sont ignorés, sinon les barres clignotent en bas d'un chapitre.
+            // petite pause après chaque changement : un doigt qui hésite ne fait pas clignoter les barres
             if (now - lastToggle < 450) { acc = 0; return@setOnScrollChangeListener }
             val wv = v as WebView
             val bottom = y + wv.height >= (wv.contentHeight * wv.scale).toInt() - 8
@@ -654,7 +683,8 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
                 acc < -90 -> true
                 else -> barsVisible
             }
-            if (want != barsVisible) { barsVisible = want; lastToggle = now; acc = 0 }
+            if (want != barsVisible) { android.util.Log.i("OHARA_CHRONO", "barres $want y=$y dy=$dy h=${wv.height}") // PROVISOIRE
+                barsVisible = want; lastToggle = now; acc = 0 }
         }
         w.setFindListener { active, count, done -> if (done) findInfo = if (count == 0) "Aucun résultat" else "${active + 1} / $count" }
         w.webChromeClient = object : WebChromeClient() {
@@ -718,6 +748,7 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
             }
 
             override fun onPageCommitVisible(view: WebView, u: String?) {
+                applyPagePadding(view)
                 cosmeticJs(u).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) }
             }
 
@@ -796,6 +827,7 @@ hide:function(s){try{document.querySelectorAll(s).forEach(function(x){x.style.se
 // Interface
 // ======================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrowserHome() {
     val context = LocalContext.current
@@ -823,27 +855,47 @@ fun BrowserHome() {
         // barres cachées : la bande du téléphone (heure, batterie) disparaît aussi, le chapitre prend tout l'écran
         val fullScreen = !showBars && !h.showTabs && t.serverError < 500 && !h.verifying
         PhoneBar(hidden = fullScreen)
-        Column(Modifier.fillMaxSize()) {
-            if (showBars) PrivateTint(t.private) { AddressBar(t, editing, onEdit = { editing = it }) }
-            else if (!fullScreen) Spacer(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).statusBarsPadding())
-            if (!editing) {
-                if (showBars || t.serverError >= 500 || BrowserHolder.verifying) PageNotes(t)
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    key(t.id) {
-                        AndroidView(
-                            factory = { ctx -> h.webFor(t, ctx).also { w -> (w.parent as? ViewGroup)?.removeView(w) } },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    if (t.isStart) StartPage(onSearch = { editing = true })
-                }
-                if (h.findOpen) FindBar(t)
-                SelectionBar(t)
-                if (t.selection == null) MaskUndoBar(t)
-                if (h.picking) PickerBar()
-                if (showBars) PrivateTint(t.private) { BottomToolbar(t, onMenu = { menu = true }) }
-                else Spacer(Modifier.fillMaxWidth().navigationBarsPadding())
-            } else Spacer(Modifier.weight(1f))
+        // Pendant la lecture, la page garde toujours la même taille et la même place : les barres glissent par-dessus.
+        // La redimensionner à chaque apparition la faisait trembler sous le doigt.
+        val floating = !t.isStart && SiteRules.on(SiteRules.Feature.BARS, t.url)
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val navInset = WindowInsets.navigationBarsIgnoringVisibility.getBottom(density)
+        var barTop by remember { mutableIntStateOf(0) }
+        var barBottom by remember { mutableIntStateOf(0) }
+        var allTop by remember { mutableIntStateOf(0) }
+        var allBottom by remember { mutableIntStateOf(0) }
+        // le début et la fin du chapitre restent lisibles sous les barres : la page reçoit une marge égale à leur hauteur
+        val padTop = if (floating) barTop else 0
+        val padBottom = if (floating) (barBottom - navInset).coerceAtLeast(0) else 0
+        LaunchedEffect(t.id, padTop, padBottom) { h.setPagePadding(t, padTop, padBottom) }
+        if (!editing) Box(
+            Modifier.fillMaxSize().padding(
+                top = with(density) { (if (floating) 0 else allTop).toDp() },
+                bottom = with(density) { (if (floating) navInset else maxOf(allBottom, navInset)).toDp() }
+            )
+        ) {
+            key(t.id) {
+                AndroidView(
+                    factory = { ctx -> h.webFor(t, ctx).also { w -> (w.parent as? ViewGroup)?.removeView(w) } },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            if (t.isStart) StartPage(onSearch = { editing = true })
+        }
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged { allTop = it.height }) {
+            AnimatedVisibility(showBars, enter = slideInVertically(tween(180)) { -it }, exit = slideOutVertically(tween(180)) { -it }) {
+                Box(Modifier.onSizeChanged { if (!editing) barTop = it.height }) { PrivateTint(t.private) { AddressBar(t, editing, onEdit = { editing = it }) } }
+            }
+            if (!editing) Surface(color = MaterialTheme.colorScheme.background) { Column { PageNotes(t) } }
+        }
+        if (!editing) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { allBottom = it.height }) {
+            if (h.findOpen) FindBar(t)
+            SelectionBar(t)
+            if (t.selection == null) MaskUndoBar(t)
+            if (h.picking) PickerBar()
+            AnimatedVisibility(showBars, enter = slideInVertically(tween(180)) { it }, exit = slideOutVertically(tween(180)) { it }) {
+                Box(Modifier.onSizeChanged { barBottom = it.height }) { PrivateTint(t.private) { BottomToolbar(t, onMenu = { menu = true }) } }
+            }
         }
         if (!h.showTabs && !t.isStart) key(t.id) { TouchSearchPanel(t, Modifier.align(Alignment.BottomCenter)) }
         if (h.showTabs) TabSwitcher()

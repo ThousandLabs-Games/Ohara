@@ -1,0 +1,25 @@
+name: Essai sur émulateur
+on: { push: { branches: [ 'test/**' ] } }
+permissions: { contents: write }
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sed -i "s/\"arm64-v8a\"/\"arm64-v8a\", \"x86_64\"/" app/build.gradle.kts && chmod +x gradlew && ./gradlew assembleRelease -PbuildNumber=9999 && cp app/build/outputs/apk/release/app-release.apk Ohara.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 33, target: google_apis, arch: x86_64, profile: pixel_5, disable-animations: true, script: bash essai/run.sh }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures, path: shots }
+      - if: always()
+        run: |
+          sudo apt-get install -yq imagemagick >/dev/null; cd shots && mogrify -resize 540x *.png; grep -a "OHARA_CHRONO\|FATAL EXC\|AndroidRuntime" log.txt | grep -v "Shutting down\|VM exiting\|RuntimeInit\|boot image\|lock prof\|Calling main" | head -40 > err.txt; rm -f log.txt
+          git init -q -b captures . && git add . && git -c user.name=essai -c user.email=essai@users.noreply.github.com commit -qm captures
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} captures

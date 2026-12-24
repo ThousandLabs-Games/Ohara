@@ -184,6 +184,9 @@ fun GuideScreen() {
 // ---------- Nouveautés de l'appli ----------
 
 private val VERSIONS = listOf(
+    "Lecture sans tremblement — 24 décembre 2026" to listOf(
+        "Corrigé : la page tremblait quand les barres apparaissaient ou disparaissaient. Elle ne bouge plus du tout, les barres glissent par-dessus."
+    ),
     "Traduction littéraire sous contrôle — 23 décembre 2026" to listOf(
         "La mise en page des chapitres ne bouge plus : aucun tiret, étoile, puce ou parenthèse ajouté, mêmes guillemets, même italique et même gras que dans l'original.",
         "Un paragraphe où un nom manque, où un nombre change ou dont la longueur s'écarte trop de l'original est refusé : la traduction ordinaire reste à sa place.",
