@@ -83,8 +83,25 @@ object Marks {
         /** Un seul passage couvre tout le morceau (pensée, flash-back…) : inutile de confier les repères au traducteur. */
         val whole: Boolean = runs.size == 1 && plain.indices.none { (it < runs[0].start || it >= runs[0].end) && plain[it].isLetterOrDigit() }
 
+        /** Passage collé à des lettres (« ⟦un⟧believable ») : un repère au milieu d'un mot empêcherait de le traduire. */
+        fun glued(k: Int): Boolean = runs[k].let {
+            (it.start > 0 && plain[it.start - 1].isLetterOrDigit() && plain[it.start].isLetterOrDigit()) ||
+                (it.end < plain.length && plain[it.end].isLetterOrDigit() && plain[it.end - 1].isLetterOrDigit())
+        }
+
         /** Ce qu'il faut envoyer au traducteur. */
-        val send: String get() = if (whole) plain else text
+        val send: String get() = when {
+            whole -> plain
+            runs.indices.none { glued(it) } -> text
+            else -> {
+                val b = StringBuilder(); var p = 0
+                runs.forEachIndexed { k, r ->
+                    if (glued(k)) return@forEachIndexed
+                    b.append(plain, p, r.start).append(r.open).append(plain, r.start, r.end).append(if (r.open == IO) IC else BC); p = r.end
+                }
+                b.append(plain, p, plain.length).toString()
+            }
+        }
 
         fun fragment(k: Int) = plain.substring(runs[k].start, runs[k].end)
     }
@@ -113,8 +130,27 @@ object Marks {
         val plain: String = parsed.plain.trim()
         private val found = arrayOfNulls<IntRange>(part.runs.size)
 
-        /** Passages pas encore retrouvés. */
-        val missing: List<Int> get() = found.indices.filter { found[it] == null }
+        /** Passages pas encore retrouvés (un bout de mot n'a pas d'équivalent à chercher). */
+        val missing: List<Int> get() = found.indices.filter { found[it] == null && !part.glued(it) }
+
+        /**
+         * Passages que le traducteur a laissés en anglais : il recopie parfois tel quel ce qui est entre deux repères.
+         * Ce sont des soupçons : un nom propre ou un mot commun aux deux langues (« impossible ») se recopie aussi.
+         * [english] : ce bout de texte est-il clairement en anglais ? (passage traduit à moitié)
+         */
+        fun leftover(english: (String) -> Boolean): List<Int> {
+            if (part.whole) return emptyList()
+            val all = words(plain).map { it.key }
+            return part.runs.indices.filter { k ->
+                if (part.glued(k)) return@filter false
+                val src = words(part.fragment(k)).map { it.key }
+                val r = found[k]
+                if (r != null) {
+                    val t = plain.substring(r.first, r.last + 1)
+                    words(t).map { it.key } == src || english(t)
+                } else (src.size > 1 || src.sumOf { it.length } >= 4) && all.windowed(src.size).any { it == src }
+            }
+        }
 
         init {
             if (part.whole) whole() else if (part.runs.isNotEmpty()) { fromMarks(); fromSentences() }
@@ -143,7 +179,7 @@ object Marks {
         /** Repères revenus entiers : chacun est rendu à son passage, dans l'ordre et au plus proche s'il en manque. */
         private fun fromMarks() {
             for (o in charArrayOf(IO, BO)) {
-                val want = part.runs.indices.filter { part.runs[it].open == o }
+                val want = part.runs.indices.filter { part.runs[it].open == o && !part.glued(it) }
                 val got = parsed.runs.filter { it.open == o && it.end <= plain.length }
                 var w = 0
                 got.forEachIndexed { g, s ->
@@ -253,6 +289,9 @@ object Marks {
     private fun words(s: String) = WORD.findAll(s).map {
         Word(ACCENTS.replace(Normalizer.normalize(it.value.lowercase().replace("œ", "oe"), Normalizer.Form.NFD), ""), it.range.first, it.range.last + 1)
     }.toList()
+
+    /** Mêmes mots, sans tenir compte des majuscules, des accents ni de la ponctuation. */
+    fun sameWords(a: String, b: String): Boolean = words(a).map { it.key } == words(b).map { it.key }
 
     /** 1 : même mot ; 0,85 : même racine (« courait » et « courir ») ; 0 sinon. */
     private fun same(a: String, b: String): Double {

@@ -9,6 +9,7 @@ import com.thousandlabs.ohara.data.Site
 import com.thousandlabs.ohara.export.TextCache
 import com.thousandlabs.ohara.translate.Ahead
 import com.thousandlabs.ohara.translate.Literary
+import com.thousandlabs.ohara.translate.Marks
 import com.thousandlabs.ohara.ui.CoverPrompt
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -76,6 +77,27 @@ class LogicTest {
         assertEquals("OÙ EST-IL ?!", ok("WHERE IS HE?!", "Où est-il ?!"))
         assertEquals(null, ok("The lawful man walked home slowly under the rain and thought about dinner for a while.", "Il rentra."))
         assertEquals("Peut-être viendra-t-il.", ok("Maybe he will come.", "Peut-être viendra-t-il."))
+    }
+
+    @Test fun italiqueLaisseEnAnglais() {
+        fun work(src: String, tr: String) = Marks.Work(Marks.parts(listOf(src)).first(), tr)
+        fun left(src: String, tr: String) = work(src, tr).leftover { "the" in it.lowercase().split(' ') }
+        val s = "He was ⟦absolutely certain⟧ that it was ⟦not⟧ over."
+        assertEquals(listOf(0), left(s, "Il était ⟦absolutely certain⟧ que ce n'était ⟦pas⟧ fini."))
+        assertEquals(listOf(0), left(s, "Il était absolutely certain que ce n'était ⟦pas⟧ fini."))        // repères perdus
+        assertEquals(listOf(1), left(s, "Il était ⟦absolument certain⟧ que ce n'était ⟦not⟧ fini."))
+        assertEquals(emptyList<Int>(), left(s, "Il était ⟦absolument certain⟧ que ce n'était ⟦pas⟧ fini."))
+        assertEquals(listOf(0), left("⟦Where is the damn key⟧, he thought.", "⟦Où est the damn key⟧, pensa-t-il."))   // à moitié
+        // phrase retraduite sans repères : l'italique revient autour des mots français
+        val w = work(s, "Il était absolument certain que ce n'était pas fini.")
+        assertEquals(emptyList<Int>(), w.leftover { false })
+        w.search(0, "absolument certain"); w.search(1, "pas")
+        assertEquals("Il était ⟦\uE000absolument certain⟧ que ce n'était ⟦\uE001pas⟧ fini.", w.render())
+        // bout de mot en italique : le mot part entier, les autres passages gardent leur numéro
+        val g = Marks.parts(listOf("That is ⟦un⟧believable, ⟦really⟧.")).first()
+        assertEquals("That is unbelievable, ⟦really⟧.", g.send)
+        assertEquals("C'est incroyable, ⟦\uE001vraiment⟧.", Marks.Work(g, "C'est incroyable, ⟦vraiment⟧.").render())
+        assertTrue(Marks.sameWords("Impossible !", "impossible"))
     }
 
     @Test fun texteCompact() = assertEquals("A b\n***\nC", TextCache.compact("A   b\n\n~~~~~\n\n* * *\n\nC\n"))

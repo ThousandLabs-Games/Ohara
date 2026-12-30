@@ -83,6 +83,7 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 - **FanFiction.net** : un chapitre entier peut être un seul bloc. Masquer la phrase touchée, jamais le bloc ; `PageMask.kt` garde une limite d'un tiers du texte.
 - **Annonce du prochain chapitre** : masquée seulement en fin de chapitre (`Masking.kt`).
 - **Traductions gardées** : après un changement du traitement des noms ou de la mise en forme, changer `VERSION` dans `translate/Names.kt`, sinon les anciens textes restent affichés.
+- **Passages entre repères** : le traducteur recopie parfois en anglais ce qui est entre ⟦ ⟧ ou ⟪ ⟫. `Marks.Work.leftover` les repère, `Translate.redoLeftovers` et `literaryLeftovers` les traitent.
 - **Icône** : elle ne change que si l'appli est fermée, sinon Android ferme la tâche en cours (`MainActivity.kt`, `IconSwitcher.kt`).
 - **Fichiers de données** : toujours écrire avec `data/SafeFile.kt`.
 - **Version publiée** : le code est réduit à la compilation (`isMinifyEnabled`). Une classe appelée par son nom ou par réflexion demande une règle dans `app/proguard-rules.pro`.
