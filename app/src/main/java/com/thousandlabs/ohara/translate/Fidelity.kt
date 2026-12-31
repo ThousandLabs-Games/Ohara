@@ -49,10 +49,15 @@ object Fidelity {
      * Traduction prête à afficher, ou null si elle est refusée. Deux écarts sans danger sont réparés d'abord :
      * un tiret de dialogue ajouté en tête, et une phrase criée remise en minuscules.
      */
-    fun check(src: String, tr: String, names: List<String>): String? {
+    fun check(src: String, tr: String, names: List<String>): String? = repair(src, tr).takeIf { it.isNotEmpty() && problem(src, it, names) == null }
+
+    /** Ce qui ne va pas, après les petites réparations ; null si la traduction est bonne. */
+    fun why(src: String, tr: String, names: List<String>): String? = repair(src, tr).let { if (it.isEmpty()) "vide" else problem(src, it, names) }
+
+    private fun repair(src: String, tr: String): String {
         var t = tr.trim()
         if (!LEAD_DASH.containsMatchIn(Marks.strip(src))) t = t.replace(LEAD_DASH, "")
         if (shout(Marks.strip(src)) && !shout(Marks.strip(t))) t = t.uppercase(Locale.FRENCH)
-        return if (t.isNotEmpty() && problem(src, t, names) == null) t else null
+        return t
     }
 }

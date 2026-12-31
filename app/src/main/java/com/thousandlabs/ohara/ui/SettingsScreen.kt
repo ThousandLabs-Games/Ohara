@@ -807,10 +807,11 @@ private fun LiteraryBlock() {
         SwitchRow("Activer la traduction littéraire", when {
             !on -> "Coupée : la traduction ordinaire reste affichée"
             !lit.available -> "En pause (${lit.trouble}), reprise dans environ ${(lit.pausedFor / 60000 + 1)} min. La traduction ordinaire reste affichée."
+            lit.relayFor > 0 -> "Active avec le modèle léger : le plus soigné a atteint sa limite gratuite, nouvel essai dans environ ${lit.relayFor / 60000 + 1} min"
             else -> "Active"
         }, on) { on = it; lit.enabled = it; BrowserHolder.retranslateOpenTab() }
         var careful by remember { mutableStateOf(lit.careful) }
-        SwitchRow("Modèle le plus soigné", "Un peu meilleur, plus lent, et la limite gratuite est atteinte plus vite", careful) { careful = it; lit.careful = it }
+        SwitchRow("Modèle le plus soigné", "Meilleur français, un peu plus lent. Quand sa limite gratuite est atteinte, le modèle léger prend le relais tout seul", careful) { careful = it; lit.careful = it; BrowserHolder.retranslateOpenTab() }
         var wishes by remember { mutableStateOf(lit.wishes) }
         androidx.compose.material3.OutlinedTextField(wishes, { wishes = it.take(500) }, label = { Text("Vos consignes (facultatif)") },
             placeholder = { Text("Tutoiement entre camarades, injures gardées crues…") }, minLines = 2,
@@ -821,7 +822,7 @@ private fun LiteraryBlock() {
         }
     }
     if (result.isNotBlank()) Text(result, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
-    Text("Avec une clé gratuite, Google peut utiliser les textes envoyés pour améliorer ses produits. La clé reste sur ce téléphone et n'entre jamais dans une sauvegarde. Chaque paragraphe est contrôlé avant d'être affiché : s'il manque un nom, si un nombre change, si la longueur s'écarte de l'original ou si la mise en page bouge (tirets, guillemets, italique) ou si un passage en italique reste en anglais, la traduction ordinaire reste. Même chose quand la limite est atteinte.",
+    Text("Avec une clé gratuite, Google peut utiliser les textes envoyés pour améliorer ses produits. La clé reste sur ce téléphone et n'entre jamais dans une sauvegarde. Chaque paragraphe est contrôlé avant d'être affiché : s'il manque un nom, si un nombre change, si une phrase reste en anglais, si la longueur s'écarte de l'original ou si la mise en page bouge (tirets, guillemets, italique), il est redemandé une fois, puis la traduction ordinaire reste. Quand la limite est atteinte, la traduction reprend toute seule après la pause.",
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

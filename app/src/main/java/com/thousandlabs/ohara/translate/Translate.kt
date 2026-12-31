@@ -354,6 +354,7 @@ object Translate {
             }.toMutableList()
         }
         redoLeftovers(works, fb) { n, j, t -> finish(split[n][j], t) }
+        redoSentences(works, fb) { n, j, t -> finish(split[n][j], t) }
         findLostMarks(works.flatten())
         return works.mapIndexed { n, ws ->
             if (keep[n]) Out(if (Marks.has(list[n])) Marks.parts(listOf(list[n])).joinToString(" ") { p -> Marks.Work(p, p.text).render() } else list[n], false)
@@ -362,7 +363,39 @@ object Translate {
     }
 
     /** Texte clairement en anglais (passage laissé tel quel ou traduit à moitié). */
-    private fun looksEnglish(s: String): Boolean = englishScore(s).let { it >= 2 && it > frenchScore(s) }
+    private fun looksEnglish(s: String): Boolean = English.clear(s)
+
+    /** Phrases de [tr] restées en anglais, noms et expressions à garder mis à part. */
+    private fun englishAt(src: List<String>, tr: List<String>): List<Int> =
+        English.left(src, tr) { t -> Names.protect(t).let { if (it.isEmpty) t else it.bare() } }
+    private fun englishSentences(src: String, tr: String): List<String> = sentences(tr).let { t -> englishAt(sentences(src), t).map { t[it] } }
+
+    /** Une phrase oubliée au milieu d'un paragraphe traduit : elle repart seule, le reste du paragraphe ne change pas. */
+    private suspend fun redoSentences(works: List<MutableList<Marks.Work>>, fb: BooleanArray, finish: (Int, Int, String) -> String) {
+        class Todo(val n: Int, val j: Int, val src: List<String>, val tr: List<String>, val bad: Int) {
+            /** Autant de phrases des deux côtés : seules celles en anglais sont refaites ; sinon, tout le morceau, phrase par phrase. */
+            val at = if (src.size == tr.size) englishAt(src, tr) else src.indices.toList()
+        }
+        val todo = works.flatMapIndexed { n, ws -> ws.mapIndexedNotNull { j, w ->
+            val a = sentences(w.part.plain); val b = sentences(w.plain)
+            englishAt(a, b).size.takeIf { it > 0 }?.let { Todo(n, j, a, b, it) }
+        } }
+        if (todo.isEmpty()) return
+        val again = try {
+            translatePieces(todo.flatMap { t -> t.at.map { t.src[it] } })
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        var k = 0
+        for (t in todo) {
+            val got = again?.subList(k, k + t.at.size); k += t.at.size
+            if (got == null || got.any { it.fallback }) { if (online) fb[t.n] = true; continue }
+            if (got.any { it.text.isBlank() }) continue
+            val all = if (t.src.size == t.tr.size) t.tr.toMutableList() else t.src.toMutableList()
+            t.at.forEachIndexed { x, i -> all[i] = got[x].text.trim() }
+            val part = works[t.n][t.j].part
+            val w = Marks.Work(part, finish(t.n, t.j, all.joinToString(" ")))
+            if (englishAt(t.src, sentences(w.plain)).size < t.bad) works[t.n][t.j] = w
+        }
+    }
 
     /** Passages laissés en anglais, sans ceux faits seulement de noms à garder (personnages, techniques, argot en version originale). */
     private fun leftovers(w: Marks.Work): List<Int> = w.leftover(::looksEnglish).filter { k ->
@@ -456,19 +489,37 @@ object Translate {
         val miss = list.indices.filter { out[it] == null && it !in refused && !alreadyFrench(Marks.strip(list[it])) }
         if (miss.isEmpty() || !Literary.available) return out
         val parts = miss.map { Marks.parts(listOf(list[it])).first() }
-        val r = Literary.translate(parts.map { it.send }, before)
-        val english = literaryLeftovers(parts, r)
-        withContext(Dispatchers.IO) {
-            miss.forEachIndexed { k, i ->
-                val raw = r.getOrNull(k)?.trim().orEmpty()
-                if (raw.isEmpty()) return@forEachIndexed          // pas de réponse : redemandé plus tard
-                val t = if (k !in english && good(parts[k].send, raw)) Fidelity.check(parts[k].send, raw, Names.found(list[i]).keep.toList()) else null
-                if (t == null) { DiskMemo.put(sig + "\u0000" + list[i], REFUSED); return@forEachIndexed }
-                val fr = Typo.french(Marks.Work(parts[k], t).render())
-                out[i] = fr
-                DiskMemo.put(sig + "\u0000" + list[i], fr)
+        // ce qui n'allait pas au premier essai : le paragraphe est redemandé une fois avec ce reproche
+        val notes = arrayOfNulls<String>(miss.size)
+        var todo = miss.indices.toList()
+        for (round in 0..1) {
+            val r = Literary.translate(todo.map { parts[it].send }, before, todo.map { notes[it] })
+            if (r.all { it == null }) break
+            val english = literaryLeftovers(todo.map { parts[it] }, r)
+            val next = ArrayList<Int>()
+            withContext(Dispatchers.IO) {
+                todo.forEachIndexed { k, p ->
+                    val raw = r[k]?.trim().orEmpty(); val src = list[miss[p]]
+                    if (raw.isEmpty()) { next += p; return@forEachIndexed }          // pas de réponse : redemandé
+                    val names = Names.found(src).keep.toList()
+                    val why = english[k]?.let { "« $it » est resté en anglais" }
+                        ?: englishSentences(parts[p].plain, Marks.strip(raw)).firstOrNull()?.let { "phrase restée en anglais : $it" }
+                        ?: (if (good(parts[p].send, raw)) null else "longueur")
+                        ?: Fidelity.why(parts[p].send, raw, names)
+                    val t = if (why == null) Fidelity.check(parts[p].send, raw, names) else null
+                    if (t == null) {
+                        notes[p] = why ?: "infidèle"
+                        if (round == 0) next += p else DiskMemo.put(sig + "\u0000" + src, REFUSED)
+                        return@forEachIndexed
+                    }
+                    val fr = Typo.french(Marks.Work(parts[p], t).render())
+                    out[miss[p]] = fr
+                    DiskMemo.put(sig + "\u0000" + src, fr)
+                }
+                DiskMemo.flush()
             }
-            DiskMemo.flush()
+            todo = next
+            if (todo.isEmpty() || !Literary.available) break
         }
         return out
     }
@@ -477,17 +528,17 @@ object Translate {
      * Paragraphes où la version littéraire a laissé en anglais un passage en italique ou en gras. Un passage que le traducteur
      * ordinaire rend lui aussi tel quel (« impossible ») est juste, et un titre ou un nom propre gardé par l'IA l'est presque toujours.
      */
-    private suspend fun literaryLeftovers(parts: List<Marks.Part>, r: List<String?>): Set<Int> {
+    private suspend fun literaryLeftovers(parts: List<Marks.Part>, r: List<String?>): Map<Int, String> {
         val doubts = parts.indices.flatMap { k ->
             val raw = r.getOrNull(k)?.trim().orEmpty()
             if (raw.isEmpty()) emptyList() else leftovers(Marks.Work(parts[k], raw)).map { k to parts[k].fragment(it) }
         }.filter { (_, f) -> f.last() in ".!?…," || f.split(' ').any { w -> w.firstOrNull { it.isLetter() }?.isLowerCase() == true } }
-        if (doubts.isEmpty()) return emptySet()
+        if (doubts.isEmpty()) return emptyMap()
         val ask = doubts.map { it.second }.distinct()
         val alone = try {
             ask.zip(translatePieces(ask).map { it.text }).toMap()
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return emptySet() }
-        return doubts.filter { (_, f) -> alone[f]?.let { it.isNotBlank() && !Marks.sameWords(it, f) } == true }.map { it.first }.toSet()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return emptyMap() }
+        return doubts.filter { (_, f) -> alone[f]?.let { it.isNotBlank() && !Marks.sameWords(it, f) } == true }.toMap()
     }
 
     suspend fun texts(list: List<String>): List<String> = textsEx(list).map { it.text }

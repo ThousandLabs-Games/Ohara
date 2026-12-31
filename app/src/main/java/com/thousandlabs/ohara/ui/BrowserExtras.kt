@@ -178,10 +178,19 @@ scan();window.__ohTrT=setInterval(scan,2500);window.__ohTrP=setInterval(polish,1
                 val list = items.sortedBy { it.optInt("i") }
                 val groups = Literary.groups(list.map { it.optString("t") })
                 for (g in groups) {
-                    if (gen != generation || !Translate.enabled || !Literary.available) return@withLock
                     val part = g.map { list[it] }
-                    val r = try { Translate.literary(part.map { it.optString("t") }, before) }
-                        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return@withLock }
+                    var r = emptyList<String?>()
+                    // une pause au milieu du chapitre (limite gratuite, réseau) : on reprend au même endroit dès qu'elle est finie
+                    for (attempt in 1..5) {
+                        while (!Literary.available) {
+                            if (gen != generation || !Translate.enabled || !Literary.active) return@withLock
+                            kotlinx.coroutines.delay(minOf(Literary.pausedFor, 4000L) + 200L)
+                        }
+                        if (gen != generation || !Translate.enabled || !Literary.active) return@withLock
+                        r = try { Translate.literary(part.map { it.optString("t") }, before) }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return@withLock }
+                        if (r.none { it == null } || Literary.available) break
+                    }
                     if (gen != generation) return@withLock
                     r.forEachIndexed { k, fr -> if (fr != null) soft(web, part[k].optInt("i"), fr) }
                     before = r.filterNotNull().takeLast(4)
@@ -218,7 +227,7 @@ scan();window.__ohTrT=setInterval(scan,2500);window.__ohTrP=setInterval(polish,1
                     // déjà traduits : affichés tout de suite
                     val done0 = Translate.literary(all.map { it.optString("t") }, cachedOnly = true)
                     val rest = all.filterIndexed { k, o -> done0[k]?.let { fr -> soft(web, o.optInt("i"), fr); false } ?: true }
-                    if (Literary.active && Literary.available) polish(rest, web, gen)
+                    if (Literary.active) polish(rest, web, gen)
                     val todo = rest.filter { o -> synchronized(cache) { cache[sig + "\u0000" + o.optString("t")] }?.let { fr -> show(web, o.optInt("i"), fr); false } ?: true }
                     // le haut de la page d'abord (petit paquet), puis le reste par paquets envoyés en même temps
                     val groups = ArrayList<List<JSONObject>>()

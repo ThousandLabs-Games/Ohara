@@ -32,6 +32,7 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 | Argot et mèmes | `translate/Slang.kt` |
 | Traduction littéraire (Gemini) : clé, modèle, consignes, limites | `translate/Literary.kt` ; mémoire : `translate/Translate.kt` › `literary` ; dans la page : `PageTranslator` › `polish`, `soft` |
 | Contrôles de la traduction littéraire (noms, nombres, longueur, mise en page) | `translate/Fidelity.kt` |
+| Phrases restées en anglais | `translate/English.kt` ; refaites dans `Translate.redoSentences` |
 | Traduction à l'avance | `translate/Ahead.kt` (découpage identique à `PageTranslator.JS`) |
 | Italique, gras, souligné, barré : repères et passages perdus | `translate/Marks.kt` ; dans la page : `ui/BrowserExtras.kt` › `fmtOf`, `marked`, `assign`, `rebuild` |
 | Typographie française | `translate/Typo.kt` |
@@ -91,7 +92,7 @@ Racine du code, sous-entendue partout : `app/src/main/java/com/thousandlabs/ohar
 
 - **Étagères de lecture** : ne jamais écrire « en_cours », « a_lire », « lues » ou « abandonnees » dans `shelves`, `Shelving` les recalcule. Pour forcer : `Library.pin`.
 - **Découpage des paragraphes** : tout changement dans `PageTranslator.JS` (`unitsOf`, `marked`) se reporte dans `Ahead.units`, sinon la traduction à l'avance ne sert plus.
-- **Clé Gemini** : `gemini_key` reste dans `Backup.LOCAL_KEYS`.
+- **Clé Gemini** : `gemini_key` et les noms de modèles restent dans `Backup.LOCAL_KEYS`.
 
 - **Style WebNovel** : plusieurs chapitres dans la même page. `window.__ohCur` donne le chapitre en cours ; un script qui cherche « le » texte doit l'utiliser, sinon il se trompe de chapitre.
 

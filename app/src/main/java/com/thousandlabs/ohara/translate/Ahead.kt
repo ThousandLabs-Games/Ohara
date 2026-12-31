@@ -94,7 +94,8 @@ object Ahead {
         if (Literary.active) {
             var before = emptyList<String>()
             for (g in Literary.groups(list)) {
-                if (!Literary.available) break
+                // petite pause (limite par minute) : on attend ; longue pause (limite du jour) : la traduction ordinaire suffit
+                if (!Literary.available) { if (Literary.pausedFor > 70_000L) break; delay(Literary.pausedFor + 500L) }
                 val r = Translate.literary(g.map { list[it] }, before)
                 before = r.filterNotNull().takeLast(4)
             }

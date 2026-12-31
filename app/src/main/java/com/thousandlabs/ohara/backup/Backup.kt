@@ -27,7 +27,7 @@ object Backup {
     data class Summary(val fics: Int, val chapters: Int, val date: Long)
 
     /** Réglages qui ne doivent pas suivre une sauvegarde (propres à cet appareil). */
-    private val LOCAL_KEYS = setOf("ab_updated", "upd_last_check", "gemini_key", "gemini_model")
+    private val LOCAL_KEYS = setOf("ab_updated", "upd_last_check", "gemini_key", "gemini_model", "gemini_model_full", "gemini_model_lite")
 
     private fun prefsToJson(): JSONObject {
         val o = JSONObject()

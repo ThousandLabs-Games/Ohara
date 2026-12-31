@@ -79,6 +79,17 @@ class LogicTest {
         assertEquals("Peut-être viendra-t-il.", ok("Maybe he will come.", "Peut-être viendra-t-il."))
     }
 
+    @Test fun phrasesLaisseesEnAnglais() {
+        val e = com.thousandlabs.ohara.translate.English
+        val src = listOf("He looked at the door.", "It was not supposed to be open.", "Stop the car!")
+        assertEquals(listOf(1), e.left(src, listOf("Il regarda la porte.", "It was not supposed to be open.", "Arrêtez la voiture !")))
+        assertEquals(listOf(2), e.left(src, listOf("Il regarda la porte.", "Elle n'était pas censée être ouverte.", "Stop the car !")))
+        assertEquals(emptyList<Int>(), e.left(src, listOf("Il regarda la porte.", "Elle n'était pas censée être ouverte.", "Arrêtez la voiture !")))
+        for (fr in listOf("Tu as raison, on y va, on part.", "Son but ? On me l'a dit.", "Il a crié : « Will of the King ! »", "Mon car est à l'heure.", "Le deal est simple : or ou argent.")) assertFalse(fr, e.clear(fr))
+        assertEquals(emptyList<Int>(), e.left(listOf("Gomu Gomu no Pistol!"), listOf("Gomu Gomu no Pistol !")))
+        assertEquals("guillemets", com.thousandlabs.ohara.translate.Fidelity.why("\"Go,\" he said.", "Vas-y, dit-il.", emptyList()))
+    }
+
     @Test fun italiqueLaisseEnAnglais() {
         fun work(src: String, tr: String) = Marks.Work(Marks.parts(listOf(src)).first(), tr)
         fun left(src: String, tr: String) = work(src, tr).leftover { "the" in it.lowercase().split(' ') }
